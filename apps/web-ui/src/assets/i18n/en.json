@@ -954,6 +954,10 @@
       "favServer": "Favourite server",
       "weekday": "Favourite day"
     },
-    "bannerGlobal": "See my Wrapped"
+    "bannerGlobal": "See my Wrapped",
+    "introKickerServer": "The server's year in voice",
+    "topMonthServer": "The busiest month",
+    "topWeekdayServer": "The server's favourite day: {{day}}",
+    "asOf": "Data up to {{date}}, updated live until December 31."
   }
 }

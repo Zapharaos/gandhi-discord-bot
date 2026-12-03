@@ -122,8 +122,11 @@ const PERSONA_EMOJI: Record<string, string> = {
           <div class="slide w-full max-w-xl text-center" [attr.data-key]="index()">
             @switch (current()) {
               @case ('intro') {
-                <p class="text-lg uppercase tracking-widest text-white/70">{{ 'wrapped.introKicker' | translate }}</p>
+                <p class="text-lg uppercase tracking-widest text-white/70">{{ sk('wrapped.introKicker') | translate }}</p>
                 <h1 class="mt-4 text-5xl font-black sm:text-7xl">{{ 'wrapped.intro.' + scope() | translate: { year: year(), name: subjectName() } }}</h1>
+                @if (asOf(); as d) {
+                  <p class="mt-6 text-sm text-white/70">{{ 'wrapped.asOf' | translate: { date: d } }}</p>
+                }
               }
               @case ('total') {
                 <p class="text-xl text-white/80">{{ (scope() === 'server' ? 'wrapped.totalServer' : 'wrapped.totalMe') | translate }}</p>
@@ -148,11 +151,11 @@ const PERSONA_EMOJI: Record<string, string> = {
                 </ol>
               }
               @case ('month') {
-                <p class="text-xl text-white/80">{{ 'wrapped.topMonth' | translate }}</p>
+                <p class="text-xl text-white/80">{{ sk('wrapped.topMonth') | translate }}</p>
                 <p class="mt-3 text-6xl font-black capitalize">{{ monthName(topMonth()) }}</p>
                 <div class="mt-8"><app-monthly-bars [values]="months()" [selected]="topMonth()" /></div>
                 @if (topWeekday() !== null) {
-                  <p class="mt-6 text-lg">{{ 'wrapped.topWeekday' | translate: { day: weekdayName(topWeekday()!) } }}</p>
+                  <p class="mt-6 text-lg">{{ sk('wrapped.topWeekday') | translate: { day: weekdayName(topWeekday()!) } }}</p>
                 }
               }
               @case ('record') {
@@ -399,7 +402,7 @@ export class WrappedComponent {
     const heroValue = this.totalHours().toLocaleString(this.lang);
     const rd = this.recordDay();
     const recordKpi = { label: t(scope === 'server' ? 'wrapped.busiestDay' : 'wrapped.recordDay'), value: rd ? `${this.dayName(rd.day)} · ${this.hoursOf(rd.time)} h` : '—' };
-    const monthKpi = { label: t('wrapped.topMonth'), value: this.capitalize(this.monthName(this.topMonth())) };
+    const monthKpi = { label: t(this.sk('wrapped.topMonth')), value: this.capitalize(this.monthName(this.topMonth())) };
 
     if (scope === 'server') {
       const g = this.guild();
@@ -444,6 +447,18 @@ export class WrappedComponent {
       footer,
     };
   });
+
+  /** For the ongoing year: the last day included (today, UTC), shown on the intro. */
+  readonly asOf = computed(() =>
+    this.year() === new Date().getUTCFullYear()
+      ? new Intl.DateTimeFormat(this.lang, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(Date.now())
+      : null,
+  );
+
+  /** Server-phrased variant of a key ("…Server") on the server recap. */
+  sk(key: string): string {
+    return this.scope() === 'server' ? `${key}Server` : key;
+  }
 
   private timer: ReturnType<typeof setTimeout> | null = null;
   private counterRaf = 0;
