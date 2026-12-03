@@ -18,6 +18,7 @@ import {
 } from "@gandhi/core/models/database/user_stats";
 import {StartTimestampsModel, StatKey} from "@gandhi/core/models/database/start_timestamps";
 import {EmbedBuilderUtils} from "@utils/embed-builder";
+import {getPeriodTotalsByUser, isTimeStat, PeriodTotals, readPeriodOptions} from "@utils/period";
 
 class RankUser extends UserStatsModel{
     guildNickname: string
@@ -44,6 +45,15 @@ export class RankCommand implements Command {
         }
 
         const stat: string = intr.options.getString('stat') || UserStatsFields.TimeConnected;
+        const periodOpts = readPeriodOptions(intr);
+        if ('error' in periodOpts) {
+            await InteractionUtils.editReply(intr, `❌ ${periodOpts.error}`);
+            return;
+        }
+        if (periodOpts.label && !isTimeStat(stat)) {
+            await InteractionUtils.editReply(intr, '❌ `year` / `month` only apply to time stats (Time Connected, Muted, …).');
+            return;
+        }
 
         // Get the users stats in the guild by the specified stat
         const rowsUserStats = await UserStatsController.getUsersInGuildByStat(guildId, stat);
@@ -69,6 +79,12 @@ export class RankCommand implements Command {
         // Process the stats : combine with live stats + retrieve user nickname
         const rankUsers: RankUser[] = [];
         const now = Date.now();
+
+        // Period totals already include the live part of ongoing sessions.
+        let periodTotals: Map<string, PeriodTotals> | null = null;
+        if (periodOpts.from !== undefined && periodOpts.to !== undefined) {
+            periodTotals = await getPeriodTotalsByUser({ guildID: guildId }, periodOpts.from, periodOpts.to, now);
+        }
         for (const row of usersStats) {
 
             // Filter out private users (unless it's the command user)
@@ -79,9 +95,15 @@ export class RankCommand implements Command {
                 }
             }
 
-            // Combine the user stats with his live stats (if any)
+            // Combine the user stats with his live stats (if any), or use the period totals
             const liveStat = usersLiveStats.get(row.user_id!);
-            liveStat?.combineWithUserStats(row, userStatKey, startStatKey, now);
+            if (periodTotals && isTimeStat(stat)) {
+                const totals = periodTotals.get(row.user_id!);
+                row[userStatKey] = totals?.[stat] ?? 0;
+                row.time_connected = totals?.time_connected ?? 0;
+            } else {
+                liveStat?.combineWithUserStats(row, userStatKey, startStatKey, now);
+            }
 
             // Filter out those with a 0 value
             if (row[userStatKey] === 0) {
@@ -121,7 +143,8 @@ export class RankCommand implements Command {
             pages[pageIndex].push(page);
         });
 
-        const ebs = this.buildEmbedBuilders(pages, stat.replace('_', ' '));
+        const statLabel = stat.replace('_', ' ') + (periodOpts.label ? ` — ${periodOpts.label}` : '');
+        const ebs = this.buildEmbedBuilders(pages, statLabel);
         await InteractionUtils.replyWithPagination(intr, ebs);
     }
 

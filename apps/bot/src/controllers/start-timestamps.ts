@@ -82,6 +82,25 @@ export class StartTimestampsController {
         }
     }
 
+    /** Every active start_timestamps row (all columns), optionally scoped to a guild and/or user. */
+    static async getActiveRows(filter: { guildID?: string; userID?: string }): Promise<StartTimestamps[]> {
+        const db = await getDb();
+        if (!db) {
+            await Logger.error(Logs.error.databaseNotFound);
+            return [];
+        }
+
+        try {
+            let query = db.selectFrom('start_timestamps').selectAll().where('start_connected', '!=', 0);
+            if (filter.guildID) query = query.where('guild_id', '=', filter.guildID);
+            if (filter.userID) query = query.where('user_id', '=', filter.userID);
+            return (await query.execute()) as unknown as StartTimestamps[];
+        } catch (err) {
+            await Logger.error(`Error reading active start_timestamps (guild ${filter.guildID ?? '*'}, user ${filter.userID ?? '*'})`, err);
+            return [];
+        }
+    }
+
     /**
      * Counts currently-active voice sessions across all guilds. Single source of
      * truth for the "live session" definition (an active start_timestamps row),
