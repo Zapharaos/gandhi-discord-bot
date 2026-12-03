@@ -32,7 +32,8 @@ interface Opt {
   imports: [FormsModule, SelectModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="flex items-center gap-2">
+    <!-- Reversed: the year select stays put (right edge); the month select appears to its left. -->
+    <div class="flex flex-row-reverse items-center gap-2">
       <p-select
         [options]="yearOptions()"
         optionLabel="label"
