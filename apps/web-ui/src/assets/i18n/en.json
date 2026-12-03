@@ -285,6 +285,17 @@
       "subtitle": "You're in a voice channel — this session is being tracked."
     }
   },
+  "period": {
+    "all": "All time",
+    "year": "Year",
+    "month": "Month",
+    "wholeYear": "Whole year",
+    "byMonth": "By month",
+    "activeMembers": "Active members",
+    "allTimeNote": "Durations cover the selected period; sessions, records and streaks are all-time.",
+    "periodTime": "Voice time (period)",
+    "activeUsers": "Active users"
+  },
   "heatmap": {
     "none": "No activity",
     "less": "Less",
@@ -378,6 +389,8 @@
     }
   },
   "members": {
+    "vsPrevious": "vs previous period",
+    "privateDetail": "This member is in private mode: no detail is shown.",
     "title": "Members",
     "total": "Total",
     "private": "Private",

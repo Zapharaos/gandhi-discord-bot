@@ -285,6 +285,17 @@
       "subtitle": "Tu es dans un salon vocal — cette session est suivie."
     }
   },
+  "period": {
+    "all": "Depuis le début",
+    "year": "Année",
+    "month": "Mois",
+    "wholeYear": "Toute l'année",
+    "byMonth": "Par mois",
+    "activeMembers": "Membres actifs",
+    "allTimeNote": "Les durées couvrent la période choisie ; sessions, records et séries restent tous temps confondus.",
+    "periodTime": "Temps vocal (période)",
+    "activeUsers": "Utilisateurs actifs"
+  },
   "heatmap": {
     "none": "Aucune activité",
     "less": "Moins",
@@ -378,6 +389,8 @@
     }
   },
   "members": {
+    "vsPrevious": "vs période précédente",
+    "privateDetail": "Ce membre est en mode privé : aucun détail n'est affiché.",
     "title": "Membres",
     "total": "Total",
     "private": "Privés",

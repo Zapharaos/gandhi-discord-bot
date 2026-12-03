@@ -27,8 +27,35 @@ import {
   SettingsResponse,
   StatsResponse,
   TimelineResponse,
+  YearsResponse,
+  MonthlyResponse,
+  AggregateMonthlyResponse,
+  MemberMonthlyResponse,
   TimelineStat,
 } from './models';
+
+export interface PeriodParams {
+  year?: number | null;
+  month?: number | null;
+}
+export interface RangeParams {
+  from?: number;
+  to?: number;
+}
+
+function periodParams(p?: PeriodParams): HttpParams {
+  let params = new HttpParams();
+  if (p?.year != null) params = params.set('year', p.year);
+  if (p?.year != null && p.month != null) params = params.set('month', p.month);
+  return params;
+}
+
+function rangeParams(r?: RangeParams): HttpParams {
+  let params = new HttpParams();
+  if (r?.from !== undefined) params = params.set('from', r.from);
+  if (r?.to !== undefined) params = params.set('to', r.to);
+  return params;
+}
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -55,16 +82,42 @@ export class ApiService {
     return this.http.patch<SettingsResponse>(`${this.base}/api/settings`, patch);
   }
 
-  globalStats(): Observable<StatsResponse> {
-    return this.http.get<StatsResponse>(`${this.base}/api/stats/global`);
+  globalStats(period?: PeriodParams): Observable<StatsResponse> {
+    return this.http.get<StatsResponse>(`${this.base}/api/stats/global`, { params: periodParams(period) });
+  }
+
+  /** Years with personal history (global, or one server). */
+  statsYears(guildId?: string): Observable<YearsResponse> {
+    let params = new HttpParams();
+    if (guildId) params = params.set('guildId', guildId);
+    return this.http.get<YearsResponse>(`${this.base}/api/stats/years`, { params });
+  }
+
+  /** Personal monthly totals for a year (global, or one server). */
+  statsMonthly(year: number, guildId?: string): Observable<MonthlyResponse> {
+    let params = new HttpParams().set('year', year);
+    if (guildId) params = params.set('guildId', guildId);
+    return this.http.get<MonthlyResponse>(`${this.base}/api/stats/monthly`, { params });
+  }
+
+  /** Years with history on a server (server-wide). */
+  guildYears(guildId: string): Observable<YearsResponse> {
+    return this.http.get<YearsResponse>(`${this.base}/api/stats/guild/${guildId}/years`);
+  }
+
+  /** Server-wide monthly totals + active members for a year. */
+  guildMonthly(guildId: string, year: number, stat?: TimelineStat): Observable<AggregateMonthlyResponse> {
+    let params = new HttpParams().set('year', year);
+    if (stat) params = params.set('stat', stat);
+    return this.http.get<AggregateMonthlyResponse>(`${this.base}/api/stats/guild/${guildId}/monthly`, { params });
   }
 
   sessionStats(): Observable<SessionStatsResponse> {
     return this.http.get<SessionStatsResponse>(`${this.base}/api/stats/session`);
   }
 
-  guildStats(guildId: string): Observable<StatsResponse> {
-    return this.http.get<StatsResponse>(`${this.base}/api/stats/guild/${guildId}`);
+  guildStats(guildId: string, period?: PeriodParams): Observable<StatsResponse> {
+    return this.http.get<StatsResponse>(`${this.base}/api/stats/guild/${guildId}`, { params: periodParams(period) });
   }
 
   /** Reset the caller's aggregate stats (GDPR); scoped to one server or all. */
@@ -104,8 +157,8 @@ export class ApiService {
     return this.http.get<AdminOverviewResponse>(`${this.base}/api/admin/guild/${guildId}/overview`);
   }
 
-  adminTimeline(guildId: string, stat?: TimelineStat): Observable<AdminTimelineResponse> {
-    let params = new HttpParams();
+  adminTimeline(guildId: string, stat?: TimelineStat, range?: RangeParams): Observable<AdminTimelineResponse> {
+    let params = rangeParams(range);
     if (stat) params = params.set('stat', stat);
     return this.http.get<AdminTimelineResponse>(`${this.base}/api/admin/guild/${guildId}/timeline`, {
       params,
@@ -114,6 +167,13 @@ export class ApiService {
 
   adminMember(guildId: string, userId: string): Observable<MemberLookupResponse> {
     return this.http.get<MemberLookupResponse>(`${this.base}/api/admin/guild/${guildId}/member/${userId}`);
+  }
+
+  adminMemberMonthly(guildId: string, userId: string, year: number): Observable<MemberMonthlyResponse> {
+    const params = new HttpParams().set('year', year);
+    return this.http.get<MemberMonthlyResponse>(`${this.base}/api/admin/guild/${guildId}/member/${userId}/monthly`, {
+      params,
+    });
   }
 
   guildRanking(
@@ -133,8 +193,8 @@ export class ApiService {
     return this.http.get<RankingResponse>(`${this.base}/api/stats/guild/${guildId}/ranking`, { params });
   }
 
-  guildTimeline(guildId: string, stat?: TimelineStat): Observable<AdminTimelineResponse> {
-    let params = new HttpParams();
+  guildTimeline(guildId: string, stat?: TimelineStat, range?: RangeParams): Observable<AdminTimelineResponse> {
+    let params = rangeParams(range);
     if (stat) params = params.set('stat', stat);
     return this.http.get<AdminTimelineResponse>(`${this.base}/api/stats/guild/${guildId}/timeline`, { params });
   }
@@ -147,8 +207,10 @@ export class ApiService {
     return this.http.get<ServerSettingsResponse>(`${this.base}/api/admin/guild/${guildId}/settings`);
   }
 
-  guildRoster(guildId: string): Observable<GuildRosterResponse> {
-    return this.http.get<GuildRosterResponse>(`${this.base}/api/admin/guild/${guildId}/roster`);
+  guildRoster(guildId: string, range?: RangeParams): Observable<GuildRosterResponse> {
+    return this.http.get<GuildRosterResponse>(`${this.base}/api/admin/guild/${guildId}/roster`, {
+      params: rangeParams(range),
+    });
   }
 
   setMemberAdmin(guildId: string, userId: string, localAdmin: boolean): Observable<GuildRosterResponse> {
@@ -163,8 +225,18 @@ export class ApiService {
   }
 
   /** Bot-operator per-guild table. */
-  botAdminGuilds(): Observable<BotAdminGuildsResponse> {
-    return this.http.get<BotAdminGuildsResponse>(`${this.base}/api/bot-admin/guilds`);
+  botAdminGuilds(range?: RangeParams): Observable<BotAdminGuildsResponse> {
+    return this.http.get<BotAdminGuildsResponse>(`${this.base}/api/bot-admin/guilds`, { params: rangeParams(range) });
+  }
+
+  botAdminYears(): Observable<YearsResponse> {
+    return this.http.get<YearsResponse>(`${this.base}/api/bot-admin/years`);
+  }
+
+  botAdminMonthly(year: number, stat?: TimelineStat): Observable<AggregateMonthlyResponse> {
+    let params = new HttpParams().set('year', year);
+    if (stat) params = params.set('stat', stat);
+    return this.http.get<AggregateMonthlyResponse>(`${this.base}/api/bot-admin/monthly`, { params });
   }
 
   /** Bot-operator detailed health: snapshot, availability, counters, event log. */
@@ -179,8 +251,8 @@ export class ApiService {
   }
 
   /** Bot-operator global daily timeline (all guilds summed). */
-  botAdminTimeline(stat?: TimelineStat): Observable<BotAdminTimelineResponse> {
-    let params = new HttpParams();
+  botAdminTimeline(stat?: TimelineStat, range?: RangeParams): Observable<BotAdminTimelineResponse> {
+    let params = rangeParams(range);
     if (stat) params = params.set('stat', stat);
     return this.http.get<BotAdminTimelineResponse>(`${this.base}/api/bot-admin/timeline`, { params });
   }

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { NgTemplateOutlet } from '@angular/common';
 import { toObservable, toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { combineLatest, merge, startWith, Subject, switchMap, map, auditTime, of, catchError } from 'rxjs';
+import { combineLatest, merge, startWith, Subject, switchMap, map, auditTime, of, catchError, distinctUntilChanged } from 'rxjs';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { ButtonModule } from 'primeng/button';
@@ -22,6 +22,8 @@ import { MemberAdminComponent } from '@shared/member-admin/member-admin.componen
 import { PageHeaderComponent } from '@shared/page-header/page-header.component';
 import { RevealOnScrollDirective } from '@shared/reveal/reveal-on-scroll.directive';
 import { DurationPipe } from '@shared/pipes/duration.pipe';
+import { ALL_TIME, PeriodPickerComponent, periodRange, StatPeriod } from '@shared/period-picker/period-picker.component';
+import { MonthlyBarsComponent } from '@shared/monthly-bars/monthly-bars.component';
 
 interface StatOption {
   label: string;
@@ -54,6 +56,8 @@ interface TabDef {
     PageHeaderComponent,
     RevealOnScrollDirective,
     DurationPipe,
+    PeriodPickerComponent,
+    MonthlyBarsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -136,13 +140,21 @@ interface TabDef {
           {{ 'session.none' | translate }}
         </div>
       } @else if (stats(); as s) {
+        @if (!isSession()) {
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs text-surface-500">
+              @if (hasPeriod()) { {{ 'period.allTimeNote' | translate }} }
+            </p>
+            <app-period-picker [years]="years()" [value]="period()" (valueChange)="period.set($event)" />
+          </div>
+        }
         <div appReveal class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           <app-stat-card stat="time_connected" [label]="'stats.connected' | translate" [value]="s.time_connected | duration" [liveMs]="liveSession()?.stats?.time_connected ?? null" [metrics]="metricsFor(s.time_connected, s.time_connected, s.count_connected, s.max_connected, false)" />
           <app-stat-card stat="time_muted" [label]="'stats.muted' | translate" [value]="s.time_muted | duration" [liveMs]="liveSession()?.stats?.time_muted ?? null" [metrics]="metricsFor(s.time_muted, s.time_connected, s.count_muted, s.max_muted, true)" />
           <app-stat-card stat="time_deafened" [label]="'stats.deafened' | translate" [value]="s.time_deafened | duration" [liveMs]="liveSession()?.stats?.time_deafened ?? null" [metrics]="metricsFor(s.time_deafened, s.time_connected, s.count_deafened, s.max_deafened, true)" />
           <app-stat-card stat="time_screen_sharing" [label]="'stats.screen' | translate" [value]="s.time_screen_sharing | duration" [liveMs]="liveSession()?.stats?.time_screen_sharing ?? null" [metrics]="metricsFor(s.time_screen_sharing, s.time_connected, s.count_screen_sharing, s.max_screen_sharing, true)" />
           <app-stat-card stat="time_camera" [label]="'stats.camera' | translate" [value]="s.time_camera | duration" [liveMs]="liveSession()?.stats?.time_camera ?? null" [metrics]="metricsFor(s.time_camera, s.time_connected, s.count_camera, s.max_camera, true)" />
-          @if (!isSession()) {
+          @if (!isSession() && !hasPeriod()) {
             <app-stat-card stat="daily_streak" [label]="'stats.streakTitle' | translate" [value]="s.daily_streak + ' d'" [metrics]="[{ labelKey: 'stats.maxStreak', value: s.max_daily_streak + ' d' }]" />
             <app-stat-card stat="count_switch" [label]="'stats.switches' | translate" [value]="s.count_switch.toString()" />
           }
@@ -158,6 +170,10 @@ interface TabDef {
         <section appReveal>
           <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-lg font-semibold text-surface-0">{{ titleKey | translate }}</h2>
+            <div class="flex flex-wrap items-center gap-2">
+            @if (guildId() && tab() === 'activity') {
+              <app-period-picker [years]="years()" [value]="period()" (valueChange)="period.set($event)" />
+            }
             <p-select
               [options]="statOptions"
               optionLabel="label"
@@ -166,10 +182,26 @@ interface TabDef {
               (ngModelChange)="selectedStat.set($event)"
               size="small"
             />
+            </div>
           </div>
           <div class="card p-4">
-            <app-heatmap [points]="points" />
+            <app-heatmap [points]="points" [year]="period().year" [month]="period().month" />
           </div>
+          @if (period().year != null) {
+            <div class="card mt-4 p-4">
+              <div class="mb-3 flex items-center justify-between text-sm">
+                <span class="font-medium text-surface-200">{{ 'period.byMonth' | translate }} · {{ period().year }}</span>
+                @if (tab() === 'activity' && guildId() && serverYearActive() !== null) {
+                  <span class="text-xs text-surface-500">{{ 'period.activeMembers' | translate }} : {{ serverYearActive() }}</span>
+                }
+              </div>
+              <app-monthly-bars
+                [values]="tab() === 'activity' && guildId() ? serverMonthlyValues() : monthlyValues()"
+                [selected]="period().month"
+                (monthClick)="period.set({ year: period().year, month: $event })"
+              />
+            </div>
+          }
         </section>
       }
     </ng-template>
@@ -186,6 +218,9 @@ export class DashboardComponent {
   /** Bound from static route data: 'session' on the /session route. */
   readonly mode = input<string>();
   readonly selectedStat = signal<TimelineStat>('time_connected');
+  /** Calendar period (UTC) for cards, heatmap and monthly bars. */
+  readonly period = signal<StatPeriod>(ALL_TIME);
+  readonly hasPeriod = computed(() => this.period().year != null);
 
   readonly isSession = computed(() => this.mode() === 'session');
 
@@ -243,6 +278,7 @@ export class DashboardComponent {
       const p = this.pct(part, whole);
       if (p) metrics.push({ labelKey: 'stats.share', value: p });
     }
+    if (this.hasPeriod()) return metrics; // counts/records are all-time only
     if (count > 0) metrics.push({ labelKey: 'stats.sessions', value: `${count}` });
     if (maxMs > 0) metrics.push({ labelKey: 'stats.longest', value: this.durationPipe.transform(maxMs) ?? '' });
     return metrics;
@@ -260,33 +296,82 @@ export class DashboardComponent {
   private readonly guildId$ = toObservable(this.guildId);
   private readonly mode$ = toObservable(this.mode);
   private readonly selectedStat$ = toObservable(this.selectedStat);
+  private readonly period$ = toObservable(this.period);
+  private readonly tab$ = toObservable(this.tab);
+  /** The heatmap shows a whole year when one is picked (month only highlights). */
+  private readonly yearRange$ = this.period$.pipe(
+    map((p) => (p.year != null ? periodRange({ year: p.year, month: null }) : {})),
+    distinctUntilChanged((a, b) => a.from === b.from && a.to === b.to),
+  );
+  private readonly year$ = this.period$.pipe(map((p) => p.year), distinctUntilChanged());
+
+  /** Years offered by the picker: server-wide on the Activity tab, personal otherwise. */
+  readonly years = toSignal(
+    combineLatest([this.mode$, this.guildId$, this.tab$]).pipe(
+      switchMap(([mode, gid, tab]) => {
+        if (mode === 'session') return of<number[]>([]);
+        const req = gid && tab === 'activity' ? this.api.guildYears(gid) : this.api.statsYears(gid);
+        return req.pipe(map((r) => r.years), catchError(() => of([new Date().getUTCFullYear()])));
+      }),
+    ),
+    { initialValue: [] as number[] },
+  );
 
   readonly stats = toSignal(
-    combineLatest([this.mode$, this.guildId$, this.refresh$.pipe(startWith(undefined))]).pipe(
-      switchMap(([mode, gid]) => {
+    combineLatest([this.mode$, this.guildId$, this.period$, this.refresh$.pipe(startWith(undefined))]).pipe(
+      switchMap(([mode, gid, period]) => {
         if (mode === 'session') return this.api.sessionStats().pipe(map((r) => r.stats));
-        if (gid) return this.api.guildStats(gid).pipe(map((r) => r.stats));
-        return this.api.globalStats().pipe(map((r) => r.stats));
+        if (gid) return this.api.guildStats(gid, period).pipe(map((r) => r.stats));
+        return this.api.globalStats(period).pipe(map((r) => r.stats));
       }),
     ),
     { initialValue: null },
   );
 
   readonly timeline = toSignal(
-    combineLatest([this.mode$, this.guildId$, this.selectedStat$, this.refresh$.pipe(startWith(undefined))]).pipe(
-      switchMap(([mode, gid, stat]) =>
-        mode === 'session' ? of([]) : this.api.timeline({ guildId: gid, stat }).pipe(map((r) => r.points)),
+    combineLatest([this.mode$, this.guildId$, this.selectedStat$, this.yearRange$, this.refresh$.pipe(startWith(undefined))]).pipe(
+      switchMap(([mode, gid, stat, range]) =>
+        mode === 'session' ? of([]) : this.api.timeline({ guildId: gid, stat, ...range }).pipe(map((r) => r.points)),
       ),
     ),
     { initialValue: [] },
   );
 
+  private readonly monthly = toSignal(
+    combineLatest([this.mode$, this.guildId$, this.year$, this.refresh$.pipe(startWith(undefined))]).pipe(
+      switchMap(([mode, gid, year]) =>
+        mode === 'session' || year == null
+          ? of(null)
+          : this.api.statsMonthly(year, gid).pipe(catchError(() => of(null))),
+      ),
+    ),
+    { initialValue: null },
+  );
+
+  /** Personal monthly values of the selected stat (12 entries). */
+  readonly monthlyValues = computed(() => {
+    const stat = this.selectedStat();
+    return (this.monthly()?.months ?? []).map((m) => m.totals[stat]);
+  });
+
+  private readonly serverMonthly = toSignal(
+    combineLatest([this.guildId$, this.year$, this.selectedStat$, this.refresh$.pipe(startWith(undefined))]).pipe(
+      switchMap(([gid, year, stat]) =>
+        !gid || year == null ? of(null) : this.api.guildMonthly(gid, year, stat).pipe(catchError(() => of(null))),
+      ),
+    ),
+    { initialValue: null },
+  );
+
+  readonly serverMonthlyValues = computed(() => (this.serverMonthly()?.months ?? []).map((m) => m.value));
+  readonly serverYearActive = computed(() => this.serverMonthly()?.yearActiveUsers ?? null);
+
   // Server-wide activity heatmap (anonymous aggregate), for the "Server" scope of
   // the activity heatmap. Follows the selected stat.
   readonly serverTimeline = toSignal(
-    combineLatest([this.guildId$, this.selectedStat$, this.refresh$.pipe(startWith(undefined))]).pipe(
-      switchMap(([gid, stat]) =>
-        gid ? this.api.guildTimeline(gid, stat).pipe(map((r) => r.points), catchError(() => of<TimelinePoint[]>([]))) : of<TimelinePoint[]>([]),
+    combineLatest([this.guildId$, this.selectedStat$, this.yearRange$, this.refresh$.pipe(startWith(undefined))]).pipe(
+      switchMap(([gid, stat, range]) =>
+        gid ? this.api.guildTimeline(gid, stat, range).pipe(map((r) => r.points), catchError(() => of<TimelinePoint[]>([]))) : of<TimelinePoint[]>([]),
       ),
     ),
     { initialValue: [] as TimelinePoint[] },
@@ -326,6 +411,8 @@ export class DashboardComponent {
   });
 
   constructor() {
+    // A new scope (server / total) starts back on all-time.
+    this.guildId$.pipe(takeUntilDestroyed()).subscribe(() => this.period.set(ALL_TIME));
     // Live: re-fetch (throttled) on own voice events, guild-wide activity pings,
     // and on every (re)connect to catch up on anything missed during a gap.
     merge(this.ws.events, this.ws.guildActivity)

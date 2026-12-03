@@ -51,7 +51,34 @@ export interface AggregatedStats {
 export interface StatsResponse {
   scope: 'global' | 'guild';
   guildId?: string;
+  /** Period the durations cover (empty = all-time). max/count/streak are always all-time. */
+  period?: { year?: number; month?: number };
   stats: AggregatedStats;
+}
+
+export type PeriodTotals = Record<TimelineStat, number>;
+
+export interface YearsResponse {
+  years: number[];
+}
+
+export interface MonthlyResponse {
+  year: number;
+  guildId: string | null;
+  months: { month: number; totals: PeriodTotals }[];
+}
+
+export interface AggregateMonthlyResponse {
+  year: number;
+  stat: TimelineStat;
+  months: { month: number; value: number; activeUsers: number }[];
+  yearActiveUsers: number;
+}
+
+export interface MemberMonthlyResponse {
+  userId: string;
+  private: boolean;
+  months: { month: number; totals: PeriodTotals }[] | null;
 }
 
 export interface SessionStatsResponse {
@@ -195,6 +222,8 @@ export interface RosterMember {
   isPrivate: boolean;
   isOwner: boolean;
   localAdmin: boolean;
+  /** Connected time over the requested period (null without a period). */
+  periodTime: number | null;
 }
 
 export interface GuildRosterResponse {
@@ -389,6 +418,8 @@ export interface BotAdminGuildEntry {
   timeConnected: number;
   /** Connected time over the last 30 days (ms). */
   timeConnected30d: number;
+  /** Connected time over the requested period (null without a period). */
+  timeConnectedPeriod: number | null;
 }
 
 export interface BotAdminGuildsResponse {
