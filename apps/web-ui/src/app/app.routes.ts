@@ -46,6 +46,19 @@ export const routes: Routes = [
     ],
   },
   {
+    // Full-screen yearly recap (outside the shell chrome).
+    path: 'wrapped/:guildId',
+    canActivate: [authGuard],
+    data: { scope: 'me' },
+    loadComponent: () => import('@pages/wrapped/wrapped.component').then((m) => m.WrappedComponent),
+  },
+  {
+    path: 'wrapped/:guildId/server',
+    canActivate: [authGuard],
+    data: { scope: 'server' },
+    loadComponent: () => import('@pages/wrapped/wrapped.component').then((m) => m.WrappedComponent),
+  },
+  {
     // Authenticated shell hosting the user dashboard.
     path: '',
     canActivate: [authGuard],

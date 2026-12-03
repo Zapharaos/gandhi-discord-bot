@@ -859,5 +859,81 @@
         "desc": "How to export or delete all data Gandhi Bot holds about you."
       }
     }
+  },
+  "wrapped": {
+    "introKicker": "Your year in voice",
+    "introMe": "Your {{year}} Wrapped",
+    "introServer": "The server's {{year}} Wrapped",
+    "totalMe": "You spent",
+    "totalServer": "Together, you spent",
+    "hours": "hours in voice",
+    "equiv": "That's about {{movies}} movies, or {{days}} full days.",
+    "yoyUp": "▲ {{pct}}% vs last year",
+    "yoyDown": "▼ {{pct}}% vs last year",
+    "topMonth": "Your busiest month",
+    "topWeekday": "Your favourite day: {{day}}",
+    "recordDay": "Your record day",
+    "busiestDay": "The busiest day",
+    "streak": "Longest streak",
+    "days": "days in a row",
+    "activeDays": "{{n}} active days this year",
+    "breakdown": "How you showed up",
+    "personaKicker": "Your voice personality",
+    "rankKicker": "Server rank",
+    "rankOf": "out of {{n}} members",
+    "topPercent": "Top {{pct}}% of the server!",
+    "topVoices": "Top voices",
+    "activeMembers": "{{n}} active members",
+    "champions": "Champions",
+    "outro": "That's a wrap on {{year}}!",
+    "outroHint": "Share it with /wrapped on Discord.",
+    "replay": "Replay",
+    "close": "Close",
+    "pause": "Pause",
+    "error": "Couldn't load the Wrapped.",
+    "empty": "No voice activity recorded in {{year}}.",
+    "banner": "Your {{year}} Wrapped is ready",
+    "bannerCta": "See my Wrapped",
+    "bannerServer": "Server Wrapped",
+    "stat": {
+      "time_camera": "Camera",
+      "time_screen_sharing": "Screen sharing",
+      "time_muted": "Muted",
+      "time_deafened": "Deafened"
+    },
+    "persona": {
+      "star": {
+        "title": "The Star",
+        "blurb": "Camera on, always ready for the close-up."
+      },
+      "streamer": {
+        "title": "The Streamer",
+        "blurb": "If it happened, you shared your screen."
+      },
+      "listener": {
+        "title": "The Silent Listener",
+        "blurb": "Always there, rarely on the mic."
+      },
+      "hermit": {
+        "title": "The Hermit",
+        "blurb": "Present in spirit, deafened in body."
+      },
+      "weekend_warrior": {
+        "title": "The Weekend Warrior",
+        "blurb": "Saturdays and Sundays belong to you."
+      },
+      "night_owl_marathoner": {
+        "title": "The Marathoner",
+        "blurb": "Your record day lasted longer than most nights."
+      },
+      "regular": {
+        "title": "The Regular",
+        "blurb": "Showing up day after day."
+      },
+      "chatterbox": {
+        "title": "The Chatterbox",
+        "blurb": "Here for the good conversations."
+      }
+    }
   }
 }

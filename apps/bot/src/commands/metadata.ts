@@ -320,6 +320,32 @@ export const CommandMetadata: {
             YEAR_OPTION,
         ],
     },
+    WRAPPED: {
+        type: ApplicationCommandType.ChatInput,
+        name: 'wrapped',
+        description: 'Your yearly voice recap (or the server one)',
+        dm_permission: false,
+        options: [
+            {
+                type: 3,
+                name: 'scope',
+                description: 'Your own recap or the whole server (default: you)',
+                required: false,
+                choices: [
+                    { name: 'me', value: 'me' },
+                    { name: 'server', value: 'server' },
+                ],
+            },
+            {
+                type: 4,
+                name: 'year',
+                description: 'The year to recap (default: current year)',
+                required: false,
+                min_value: 2000,
+                max_value: 9999,
+            },
+        ],
+    },
     LIST_INACTIVES: {
         type: ApplicationCommandType.ChatInput,
         name: 'list-inactives',

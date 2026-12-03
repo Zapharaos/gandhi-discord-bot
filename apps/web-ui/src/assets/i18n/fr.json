@@ -859,5 +859,81 @@
         "desc": "Comment exporter ou supprimer toutes les données que Gandhi Bot détient sur vous."
       }
     }
+  },
+  "wrapped": {
+    "introKicker": "Ton année en vocal",
+    "introMe": "Ton Wrapped {{year}}",
+    "introServer": "Le Wrapped {{year}} du serveur",
+    "totalMe": "Tu as passé",
+    "totalServer": "Ensemble, vous avez passé",
+    "hours": "heures en vocal",
+    "equiv": "Soit environ {{movies}} films, ou {{days}} jours entiers.",
+    "yoyUp": "▲ {{pct}} % par rapport à l'an dernier",
+    "yoyDown": "▼ {{pct}} % par rapport à l'an dernier",
+    "topMonth": "Ton mois le plus actif",
+    "topWeekday": "Ton jour préféré : {{day}}",
+    "recordDay": "Ton jour record",
+    "busiestDay": "Le jour le plus chargé",
+    "streak": "Plus longue série",
+    "days": "jours d'affilée",
+    "activeDays": "{{n}} jours actifs cette année",
+    "breakdown": "Ta façon d'être là",
+    "personaKicker": "Ta personnalité vocale",
+    "rankKicker": "Classement du serveur",
+    "rankOf": "sur {{n}} membres",
+    "topPercent": "Top {{pct}} % du serveur !",
+    "topVoices": "Les voix du serveur",
+    "activeMembers": "{{n}} membres actifs",
+    "champions": "Les champions",
+    "outro": "C'est tout pour {{year}} !",
+    "outroHint": "Partage-le avec /wrapped sur Discord.",
+    "replay": "Revoir",
+    "close": "Fermer",
+    "pause": "Pause",
+    "error": "Impossible de charger le Wrapped.",
+    "empty": "Aucune activité vocale enregistrée en {{year}}.",
+    "banner": "Ton Wrapped {{year}} est prêt",
+    "bannerCta": "Voir mon Wrapped",
+    "bannerServer": "Wrapped du serveur",
+    "stat": {
+      "time_camera": "Caméra",
+      "time_screen_sharing": "Partage d'écran",
+      "time_muted": "Micro coupé",
+      "time_deafened": "Sourdine"
+    },
+    "persona": {
+      "star": {
+        "title": "La Star",
+        "blurb": "Caméra allumée, toujours prête pour le gros plan."
+      },
+      "streamer": {
+        "title": "Le Streamer",
+        "blurb": "S'il s'est passé quelque chose, tu l'as partagé à l'écran."
+      },
+      "listener": {
+        "title": "L'Écouteur silencieux",
+        "blurb": "Toujours là, rarement au micro."
+      },
+      "hermit": {
+        "title": "L'Ermite",
+        "blurb": "Présent en esprit, en sourdine en vrai."
+      },
+      "weekend_warrior": {
+        "title": "Le Guerrier du week-end",
+        "blurb": "Les samedis et dimanches t'appartiennent."
+      },
+      "night_owl_marathoner": {
+        "title": "Le Marathonien",
+        "blurb": "Ton jour record a duré plus longtemps que la plupart des nuits."
+      },
+      "regular": {
+        "title": "L'Habitué",
+        "blurb": "Présent jour après jour."
+      },
+      "chatterbox": {
+        "title": "Le Bavard",
+        "blurb": "Là pour les bonnes discussions."
+      }
+    }
   }
 }

@@ -7,6 +7,7 @@ import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { ButtonModule } from 'primeng/button';
 import { TranslatePipe } from '@ngx-translate/core';
+import { RouterLink } from '@angular/router';
 
 import { ApiService } from '@core/api/api.service';
 import { AuthService } from '@core/auth/auth.service';
@@ -41,6 +42,7 @@ interface TabDef {
   selector: 'app-dashboard',
   standalone: true,
   imports: [
+    RouterLink,
     NgTemplateOutlet,
     FormsModule,
     SelectModule,
@@ -79,6 +81,19 @@ interface TabDef {
     </app-page-header>
 
     @if (guildId(); as gid) {
+      @if (wrappedYear(); as wy) {
+        <!-- Seasonal Wrapped banner (December / January). -->
+        <div class="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-pink-500 to-indigo-500 px-5 py-4 text-white">
+          <i class="pi pi-sparkles text-xl"></i>
+          <span class="flex-1 font-semibold">{{ 'wrapped.banner' | translate: { year: wy } }}</span>
+          <a class="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black" [routerLink]="['/wrapped', gid]" [queryParams]="{ year: wy }">
+            {{ 'wrapped.bannerCta' | translate }}
+          </a>
+          <a class="rounded-full border border-white/70 px-4 py-1.5 text-sm font-semibold" [routerLink]="['/wrapped', gid, 'server']" [queryParams]="{ year: wy }">
+            {{ 'wrapped.bannerServer' | translate }}
+          </a>
+        </div>
+      }
       <!-- Server view: tabbed (pill-style). -->
       <nav class="flex gap-1.5 overflow-x-auto overflow-y-hidden pb-1">
         @for (t of serverTabs(); track t.id) {
@@ -223,6 +238,12 @@ export class DashboardComponent {
   readonly hasPeriod = computed(() => this.period().year != null);
 
   readonly isSession = computed(() => this.mode() === 'session');
+  /** Year whose Wrapped is promoted: current year in December, previous one in January. */
+  readonly wrappedYear = computed<number | null>(() => {
+    const now = new Date();
+    const m = now.getUTCMonth();
+    return m === 11 ? now.getUTCFullYear() : m === 0 ? now.getUTCFullYear() - 1 : null;
+  });
 
   /** The guild being viewed (with its icon), or null for the total/session views. */
   readonly guild = computed(() => {

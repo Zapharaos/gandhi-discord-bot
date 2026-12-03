@@ -12,6 +12,8 @@ import {
   BotAdminOverviewResponse,
   BotAdminTimelineResponse,
   ConfigResponse,
+  GuildWrapped,
+  UserWrapped,
   GdprDeleteResponse,
   GdprResetResponse,
   GuildRosterResponse,
@@ -61,6 +63,16 @@ function rangeParams(r?: RangeParams): HttpParams {
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl;
+
+  userWrapped(guildId: string, year?: number): Observable<UserWrapped> {
+    const params = year != null ? new HttpParams().set('year', year) : undefined;
+    return this.http.get<UserWrapped>(`${this.base}/api/wrapped/${guildId}/me`, { params });
+  }
+
+  guildWrapped(guildId: string, year?: number): Observable<GuildWrapped> {
+    const params = year != null ? new HttpParams().set('year', year) : undefined;
+    return this.http.get<GuildWrapped>(`${this.base}/api/wrapped/${guildId}`, { params });
+  }
 
   me(): Observable<MeResponse> {
     return this.http.get<MeResponse>(`${this.base}/api/me`);

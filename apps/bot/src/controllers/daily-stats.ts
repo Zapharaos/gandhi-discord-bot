@@ -208,6 +208,29 @@ export class DailyStatsController {
         }
     }
 
+    /** Every member's daily rows of a guild within an inclusive [from, to] day range (for /wrapped). */
+    static async getGuildRowsInRange(guildID: string, from: number, to: number): Promise<DailyStats[]> {
+        const db = await getDb();
+        if (!db) {
+            await Logger.error(Logs.error.databaseNotFound);
+            return [];
+        }
+
+        try {
+            const rows = await db
+                .selectFrom('daily_stats')
+                .selectAll()
+                .where('guild_id', '=', guildID)
+                .where('day_timestamp', '>=', from)
+                .where('day_timestamp', '<=', to)
+                .execute();
+            return rows as unknown as DailyStats[];
+        } catch (err) {
+            await Logger.error(`Error reading daily_stats range for guild ${guildID}`, err);
+            return [];
+        }
+    }
+
     static async deleteUserDailyStats(guildID: string, userID: string): Promise<void> {
         // Get the database instance
         const db = await getDb();

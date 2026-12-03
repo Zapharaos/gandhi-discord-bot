@@ -492,3 +492,56 @@ export interface BotAdminHealthResponse {
 export interface BotAdminHealthHistoryResponse {
   history: BotAdminHealthHistory;
 }
+
+// ── Wrapped (yearly recap) ───────────────────────────────────────────────────
+export type WrappedStat = 'time_muted' | 'time_deafened' | 'time_screen_sharing' | 'time_camera';
+export type WrappedPersona =
+  | 'star'
+  | 'streamer'
+  | 'listener'
+  | 'hermit'
+  | 'weekend_warrior'
+  | 'night_owl_marathoner'
+  | 'regular'
+  | 'chatterbox';
+
+export interface UserWrapped {
+  year: number;
+  userId: string;
+  totalConnected: number;
+  activeDays: number;
+  breakdown: Record<WrappedStat, number>;
+  totals: Record<WrappedStat, number>;
+  months: number[];
+  topMonth: number | null;
+  topWeekday: number | null;
+  weekdays: number[];
+  recordDay: { day: number; time: number } | null;
+  longestStreak: number;
+  rank: number | null;
+  memberCount: number;
+  topPercent: number | null;
+  persona: WrappedPersona;
+  vsPreviousYear: number | null;
+}
+
+export interface WrappedMember {
+  userId: string;
+  value: number;
+  name: string | null;
+  avatar: string | null;
+}
+
+export interface GuildWrapped {
+  year: number;
+  totalConnected: number;
+  activeMembers: number;
+  activeDays: number;
+  months: number[];
+  topMonth: number | null;
+  topWeekday: number | null;
+  busiestDay: { day: number; time: number } | null;
+  top: WrappedMember[];
+  champions: Partial<Record<WrappedStat, WrappedMember>>;
+  vsPreviousYear: number | null;
+}

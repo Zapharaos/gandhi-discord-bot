@@ -22,6 +22,7 @@ import {BiggusdickusCommand} from "@commands/stats/biggusdickus";
 import {RankCommand} from "@commands/stats/rank";
 import {StatsCommand} from "@commands/stats/stats";
 import {HeatmapCommand} from "@commands/stats/heatmap";
+import {WrappedCommand} from "@commands/stats/wrapped";
 import {VoiceHandler} from "@events/voice-handler";
 import {Voice} from "./voice/voice";
 import {MovementsVoice} from "./voice/movements";
@@ -104,6 +105,7 @@ async function start(): Promise<void> {
         new RankCommand(),
         new StatsCommand(),
         new HeatmapCommand(),
+        new WrappedCommand(),
         new ListInactivesCommand(),
         new TaketimeCommand(),
     ];
