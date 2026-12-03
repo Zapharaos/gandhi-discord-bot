@@ -1,4 +1,4 @@
-import type { Selectable } from 'kysely';
+import { sql, type Selectable } from 'kysely';
 import type { UserStats, StartTimestamps, DailyStats, Servers, BotStatus } from '@gandhi/core/types/db';
 import { getDb, getWriteDb } from '../db';
 
@@ -41,6 +41,81 @@ export async function getDailyStatsRows(
     if (from !== undefined) query = query.where('day_timestamp', '>=', from);
     if (to !== undefined) query = query.where('day_timestamp', '<=', to);
     return (await query.orderBy('day_timestamp', 'asc').execute()) as unknown as DailyStats[];
+}
+
+/** Earliest / latest daily_stats day for a user (optionally one guild, or one guild's members). */
+export async function getDailyStatsBounds(
+    filter: { userId?: string; guildId?: string },
+): Promise<{ min: number | null; max: number | null }> {
+    let query = getDb()
+        .selectFrom('daily_stats')
+        .select((eb) => [eb.fn.min('day_timestamp').as('min'), eb.fn.max('day_timestamp').as('max')]);
+    if (filter.userId) query = query.where('user_id', '=', filter.userId);
+    if (filter.guildId) query = query.where('guild_id', '=', filter.guildId);
+    const row = await query.executeTakeFirst();
+    const min = row?.min as unknown as number | null | undefined;
+    const max = row?.max as unknown as number | null | undefined;
+    return { min: min ?? null, max: max ?? null };
+}
+
+// --- Period aggregates (admin views). Optional guildId scopes to one server. ---
+
+const monthExpr = sql<number>`CAST(strftime('%m', day_timestamp / 1000, 'unixepoch') AS INTEGER)`;
+
+/** Distinct active users (any connected time) per UTC month inside [from, to]. */
+export async function getMonthlyActiveUsers(
+    from: number,
+    to: number,
+    guildId?: string,
+): Promise<Map<number, number>> {
+    let query = getDb()
+        .selectFrom('daily_stats')
+        .select([monthExpr.as('month'), sql<number>`COUNT(DISTINCT user_id)`.as('users')])
+        .where('day_timestamp', '>=', from)
+        .where('day_timestamp', '<=', to)
+        .where('time_connected', '>', 0)
+        .groupBy(monthExpr);
+    if (guildId) query = query.where('guild_id', '=', guildId);
+    const rows = await query.execute();
+    return new Map(rows.map((r) => [Number(r.month), Number(r.users)]));
+}
+
+/** Distinct active users (any connected time) inside [from, to]. */
+export async function getActiveUserCount(from: number, to: number, guildId?: string): Promise<number> {
+    let query = getDb()
+        .selectFrom('daily_stats')
+        .select(sql<number>`COUNT(DISTINCT user_id)`.as('users'))
+        .where('day_timestamp', '>=', from)
+        .where('day_timestamp', '<=', to)
+        .where('time_connected', '>', 0);
+    if (guildId) query = query.where('guild_id', '=', guildId);
+    const row = await query.executeTakeFirst();
+    return Number(row?.users ?? 0);
+}
+
+/** Connected time per user of a guild inside [from, to] (stored days only). */
+export async function getGuildPeriodTimeByUser(guildId: string, from: number, to: number): Promise<Map<string, number>> {
+    const rows = await getDb()
+        .selectFrom('daily_stats')
+        .select(['user_id', sql<number>`COALESCE(SUM(time_connected), 0)`.as('total')])
+        .where('guild_id', '=', guildId)
+        .where('day_timestamp', '>=', from)
+        .where('day_timestamp', '<=', to)
+        .groupBy('user_id')
+        .execute();
+    return new Map(rows.filter((r) => r.user_id).map((r) => [r.user_id as string, Number(r.total)]));
+}
+
+/** Connected time per guild inside [from, to] (stored days only). */
+export async function getPeriodTimeByGuild(from: number, to: number): Promise<Map<string, number>> {
+    const rows = await getDb()
+        .selectFrom('daily_stats')
+        .select(['guild_id', sql<number>`COALESCE(SUM(time_connected), 0)`.as('total')])
+        .where('day_timestamp', '>=', from)
+        .where('day_timestamp', '<=', to)
+        .groupBy('guild_id')
+        .execute();
+    return new Map(rows.filter((r) => r.guild_id).map((r) => [r.guild_id as string, Number(r.total)]));
 }
 
 // --- Guild-scoped reads (for the admin view: every member of a guild) ---

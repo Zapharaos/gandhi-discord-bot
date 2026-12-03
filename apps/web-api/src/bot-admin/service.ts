@@ -8,6 +8,7 @@ import {
 import { loadConfig } from '../config';
 import { getBotStatusRow } from '../stats/queries';
 import type { TimelinePoint, TimelineStat } from '../stats/service';
+import { getPeriodTimeByGuild } from '../stats/queries';
 import { computeBotHealth, type BotHealth } from '../status/service';
 import { hub } from '../ws/hub';
 import {
@@ -344,18 +345,22 @@ export interface BotAdminGuildEntry {
     timeConnected: number;
     /** Summed connected time over the last 30 days (ms) — dead vs alive signal. */
     timeConnected30d: number;
+    /** Connected time inside the requested period (null when no period). */
+    timeConnectedPeriod: number | null;
 }
 
 /**
  * One row per guild ever seen (union of `servers` and guilds that only exist in
  * user_stats), sorted by member count. Aggregates only — no per-user data.
  */
-export async function getBotAdminGuilds(): Promise<BotAdminGuildEntry[]> {
-    const [servers, guildActivity, recentConnected] = await Promise.all([
+export async function getBotAdminGuilds(range?: { from: number; to: number }): Promise<BotAdminGuildEntry[]> {
+    const [servers, guildActivity, recentConnected, periodTime] = await Promise.all([
         getAllServersMeta(),
         getGuildActivityRows(),
         getGuildRecentConnected(Date.now()),
+        range ? getPeriodTimeByGuild(range.from, range.to) : Promise.resolve(null),
     ]);
+    const periodOf = (id: string): number | null => (periodTime ? (periodTime.get(id) ?? 0) : null);
 
     const entries = new Map<string, BotAdminGuildEntry>();
     for (const s of servers) {
@@ -366,6 +371,7 @@ export async function getBotAdminGuilds(): Promise<BotAdminGuildEntry[]> {
             lastActivity: 0,
             timeConnected: 0,
             timeConnected30d: recentConnected.get(s.guildId) ?? 0,
+            timeConnectedPeriod: periodOf(s.guildId),
         });
     }
     for (const g of guildActivity) {
@@ -389,6 +395,7 @@ export async function getBotAdminGuilds(): Promise<BotAdminGuildEntry[]> {
                 lastActivity: g.lastActivity,
                 timeConnected: g.timeConnected,
                 timeConnected30d: recentConnected.get(g.guildId) ?? 0,
+                timeConnectedPeriod: periodOf(g.guildId),
             });
         }
     }

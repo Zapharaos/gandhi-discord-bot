@@ -31,6 +31,10 @@
       "types": "./dist/utils/time.d.ts",
       "default": "./dist/utils/time.js"
     },
+    "./utils/period": {
+      "types": "./dist/utils/period.d.ts",
+      "default": "./dist/utils/period.js"
+    },
     "./utils/number": {
       "types": "./dist/utils/number.d.ts",
       "default": "./dist/utils/number.js"

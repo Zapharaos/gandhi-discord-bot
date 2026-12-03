@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { requireAuth } from '../auth/guard';
 import { resolveUserGuilds } from '../me/guilds';
-import { TIMELINE_STATS, type TimelineStat } from '../stats/service';
+import { TIMELINE_STATS, buildAggregateMonthly, getAggregateYears, type TimelineStat } from '../stats/service';
 import { getGuildTimeline } from '../admin/service';
 import { getGuildRanking, getGuildActiveMembers } from './service';
 
@@ -44,6 +44,67 @@ export async function registerRankingRoutes(app: FastifyInstance): Promise<void>
             return { guildId, stat: stat ?? 'time_connected', points };
         },
     );
+    // Years with history on this guild (server-wide), for period pickers.
+    app.get<{ Params: { guildId: string } }>(
+        '/api/stats/guild/:guildId/years',
+        {
+            preHandler: requireAuth,
+            schema: {
+                params: {
+                    type: 'object',
+                    required: ['guildId'],
+                    properties: { guildId: { type: 'string', pattern: guildIdPattern } },
+                },
+            },
+        },
+        async (request, reply) => {
+            const session = request.authSession!;
+            const { guildId } = request.params;
+            const allowed = new Set((await resolveUserGuilds(session)).map((g) => g.id));
+            if (!allowed.has(guildId)) return reply.code(403).send({ error: 'forbidden' });
+            return { guildId, years: await getAggregateYears(guildId) };
+        },
+    );
+
+    // Server-wide monthly totals for a year (anonymous aggregate, like the timeline).
+    app.get<{ Params: { guildId: string }; Querystring: { year: number; stat?: TimelineStat } }>(
+        '/api/stats/guild/:guildId/monthly',
+        {
+            preHandler: requireAuth,
+            schema: {
+                params: {
+                    type: 'object',
+                    required: ['guildId'],
+                    properties: { guildId: { type: 'string', pattern: guildIdPattern } },
+                },
+                querystring: {
+                    type: 'object',
+                    required: ['year'],
+                    properties: {
+                        year: { type: 'integer', minimum: 2000, maximum: 9999 },
+                        stat: { type: 'string', enum: [...TIMELINE_STATS] },
+                    },
+                },
+            },
+        },
+        async (request, reply) => {
+            const session = request.authSession!;
+            const { guildId } = request.params;
+            const allowed = new Set((await resolveUserGuilds(session)).map((g) => g.id));
+            if (!allowed.has(guildId)) return reply.code(403).send({ error: 'forbidden' });
+            const stat = request.query.stat ?? 'time_connected';
+            return {
+                guildId,
+                ...(await buildAggregateMonthly(
+                    request.query.year,
+                    stat,
+                    (f, t) => getGuildTimeline(guildId, stat, f, t),
+                    guildId,
+                )),
+            };
+        },
+    );
+
     // Members currently in a voice channel on this guild (non-private only).
     app.get<{ Params: { guildId: string } }>(
         '/api/stats/guild/:guildId/active',

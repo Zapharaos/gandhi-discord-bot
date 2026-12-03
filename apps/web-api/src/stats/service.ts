@@ -5,8 +5,12 @@ import {
     type StatKey as StartStatKey,
 } from '@gandhi/core/models/database/start_timestamps';
 import { DailyStatsModel } from '@gandhi/core/models/database/daily_stats';
+import { periodToRange, monthOf, yearsBetween, type Period } from '@gandhi/core/utils/period';
 import {
+    getActiveUserCount,
+    getDailyStatsBounds,
     getDailyStatsRows,
+    getMonthlyActiveUsers,
     getStartTimestampsRows,
     getUserStatsRows,
 } from './queries';
@@ -209,4 +213,155 @@ export async function getTimeline(
     return [...perDay.entries()]
         .map(([day, value]) => ({ day, value }))
         .sort((a, b) => a.day - b.day);
+}
+
+export type PeriodTotals = Record<TimelineStat, number>;
+
+function emptyTotals(): PeriodTotals {
+    return { time_connected: 0, time_muted: 0, time_deafened: 0, time_screen_sharing: 0, time_camera: 0 };
+}
+
+/**
+ * Per-day totals of every time_* stat (stored daily_stats + the ongoing live
+ * session split across the days it spans), restricted to [from, to].
+ */
+async function getDailyTotals(
+    userId: string,
+    guildId: string | undefined,
+    from: number | undefined,
+    to: number | undefined,
+): Promise<Map<number, PeriodTotals>> {
+    const now = Date.now();
+    const [dailyRows, startRows] = await Promise.all([
+        getDailyStatsRows(userId, guildId, from, to),
+        getStartTimestampsRows(userId, guildId),
+    ]);
+    const perDay = new Map<number, PeriodTotals>();
+    const add = (day: number, m: DailyStatsModel): void => {
+        if (from !== undefined && day < from) return;
+        if (to !== undefined && day > to) return;
+        const t = perDay.get(day) ?? emptyTotals();
+        for (const s of TIMELINE_STATS) t[s] += m[s];
+        perDay.set(day, t);
+    };
+    for (const row of dailyRows) {
+        const model = DailyStatsModel.fromDailyStats(row);
+        add(model.day_timestamp, model);
+    }
+    for (const row of startRows) {
+        const start = StartTimestampsModel.fromStartTimestamps(row);
+        if (!start.isActive()) continue;
+        for (const stat of TIMELINE_STATS) {
+            const col = StartTimestampsModel.getColNameFromUserStat(stat);
+            const key: StartStatKey | null = col ? StartTimestampsModel.getStatKey(col) : null;
+            for (const [day, model] of DailyStatsModel.fromStartTimestamps(start, key, now)) {
+                if (from !== undefined && day < from) continue;
+                if (to !== undefined && day > to) continue;
+                const t = perDay.get(day) ?? emptyTotals();
+                t[stat] += model[stat];
+                perDay.set(day, t);
+            }
+        }
+    }
+    return perDay;
+}
+
+/** Sum of every time_* stat over a calendar period (all-time when the period is empty). */
+export async function getPeriodTotals(userId: string, period: Period, guildId?: string): Promise<PeriodTotals> {
+    const { from, to } = periodToRange(period);
+    const totals = emptyTotals();
+    for (const t of (await getDailyTotals(userId, guildId, from, to)).values()) {
+        for (const s of TIMELINE_STATS) totals[s] += t[s];
+    }
+    return totals;
+}
+
+/**
+ * Aggregated stats for a period: durations come from daily_stats over the
+ * period; max/count/streak fields stay all-time (no per-day history for them).
+ */
+export async function getAggregatedStatsForPeriod(
+    userId: string,
+    period: Period,
+    guildId?: string,
+): Promise<AggregatedStats> {
+    const base = await getAggregatedStats(userId, guildId);
+    if (period.year === undefined) return base;
+    return { ...base, ...(await getPeriodTotals(userId, period, guildId)) };
+}
+
+export interface MonthlyPoint {
+    /** Month 1-12. */
+    month: number;
+    totals: PeriodTotals;
+}
+
+/** 12 monthly buckets of every time_* stat for a given year. */
+export async function getMonthlyBreakdown(userId: string, year: number, guildId?: string): Promise<MonthlyPoint[]> {
+    const { from, to } = periodToRange({ year });
+    const months: MonthlyPoint[] = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, totals: emptyTotals() }));
+    for (const [day, t] of await getDailyTotals(userId, guildId, from, to)) {
+        const bucket = months[monthOf(day) - 1].totals;
+        for (const s of TIMELINE_STATS) bucket[s] += t[s];
+    }
+    return months;
+}
+
+/** Years for which the user has daily history (newest first, always includes the current year). */
+export async function getAvailableYears(userId: string, guildId?: string): Promise<number[]> {
+    const { min, max } = await getDailyStatsBounds({ userId, guildId });
+    const years = yearsBetween(min, max);
+    const current = new Date().getUTCFullYear();
+    if (!years.includes(current)) years.unshift(current);
+    return years.sort((a, b) => b - a);
+}
+
+export interface AggregateMonth {
+    month: number;
+    /** Selected stat, ms. */
+    value: number;
+    /** Distinct users with connected time that month. */
+    activeUsers: number;
+}
+
+export interface AggregateMonthly {
+    year: number;
+    stat: TimelineStat;
+    months: AggregateMonth[];
+    /** Distinct active users over the whole year. */
+    yearActiveUsers: number;
+}
+
+/**
+ * Server-wide (guildId) or bot-wide monthly aggregate for a year, built from a
+ * daily timeline (which already includes live sessions) plus distinct-user counts.
+ */
+export async function buildAggregateMonthly(
+    year: number,
+    stat: TimelineStat,
+    timeline: (from: number, to: number) => Promise<TimelinePoint[]>,
+    guildId?: string,
+): Promise<AggregateMonthly> {
+    const { from, to } = periodToRange({ year }) as { from: number; to: number };
+    const [points, monthlyUsers, yearActiveUsers] = await Promise.all([
+        timeline(from, to),
+        getMonthlyActiveUsers(from, to, guildId),
+        getActiveUserCount(from, to, guildId),
+    ]);
+    const months: AggregateMonth[] = Array.from({ length: 12 }, (_, i) => ({
+        month: i + 1,
+        value: 0,
+        activeUsers: monthlyUsers.get(i + 1) ?? 0,
+    }));
+    for (const p of points) months[monthOf(p.day) - 1].value += p.value;
+    return { year, stat, months, yearActiveUsers };
+}
+
+/** Years with daily history server-wide (guildId) or bot-wide, newest first, incl. current year. */
+export async function getAggregateYears(guildId?: string): Promise<number[]> {
+    const { min, max } = await getDailyStatsBounds({ guildId });
+    const years = yearsBetween(min, max);
+    const current = new Date().getUTCFullYear();
+    if (!years.includes(current)) years.unshift(current);
+    return years.sort((a, b) => b - a);
 }
