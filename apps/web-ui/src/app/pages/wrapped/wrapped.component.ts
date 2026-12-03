@@ -277,7 +277,11 @@ const PERSONA_EMOJI: Record<string, string> = {
                       {{ 'wrapped.goServer' | translate: { name: subjectName() } }}
                     </a>
                   }
-                  @if (scope() === 'global') {
+                  @if (singleServer(); as one) {
+                    <a class="rounded-full bg-white/10 px-4 py-2 hover:bg-white/20" [routerLink]="['/wrapped', one.guildId, 'server']" [queryParams]="{ year: year() }">
+                      {{ 'wrapped.goServer' | translate: { name: one.name ?? '—' } }}
+                    </a>
+                  } @else if (scope() === 'global') {
                     @for (s of servers().slice(0, 3); track s.guildId) {
                       <a class="rounded-full bg-white/10 px-4 py-2 hover:bg-white/20" [routerLink]="['/wrapped', s.guildId]" [queryParams]="{ year: year() }">
                         {{ 'wrapped.goMeOn' | translate: { name: s.name ?? '—' } }}
@@ -336,6 +340,8 @@ export class WrappedComponent {
   readonly subjectName = computed(() => (this.scope() === 'global' ? '' : (this.guildName() ?? '')));
 
   readonly servers = computed(() => (this.person() as GlobalWrapped | null)?.servers ?? []);
+  /** Global recap of a user active on exactly one server (it then doubles as that server's personal recap). */
+  readonly singleServer = computed(() => (this.scope() === 'global' && this.servers().length === 1 ? this.servers()[0] : null));
 
   readonly slides = computed<Slide[]>(() => {
     const u = this.person();
@@ -426,7 +432,10 @@ export class WrappedComponent {
       { label: t('wrapped.streak'), value: t('wrapped.kpi.days', { n: u?.longestStreak ?? 0 }) },
       { label: t('wrapped.kpi.activeDays'), value: String(u?.activeDays ?? 0) },
     ];
-    if (scope === 'global') {
+    if (scope === 'global' && this.singleServer() && u?.rank) {
+      kpis.push({ label: t('wrapped.rankKicker'), value: `#${u.rank} / ${u.memberCount}` });
+      kpis.push({ label: t('wrapped.kpi.weekday'), value: this.capitalize(this.weekdayName(u.topWeekday ?? 0)) });
+    } else if (scope === 'global') {
       kpis.push({ label: t('wrapped.kpi.servers'), value: String(this.servers().length) });
       const fav = this.servers()[0];
       if (fav) kpis.push({ label: t('wrapped.kpi.favServer'), value: fav.name ?? '—' });
@@ -435,7 +444,10 @@ export class WrappedComponent {
       kpis.push({ label: t('wrapped.kpi.weekday'), value: this.capitalize(this.weekdayName(u.topWeekday ?? 0)) });
     }
     return {
-      kicker: scope === 'me' && this.guildName() ? `${kicker} · ${this.guildName()}` : kicker,
+      kicker:
+        scope === 'me' && this.guildName() ? `${kicker} · ${this.guildName()}`
+        : this.singleServer() ? `${kicker} · ${this.singleServer()!.name ?? ''}`
+        : kicker,
       title: this.userName(),
       heroValue,
       heroLabel: t('wrapped.hours'),
@@ -468,6 +480,11 @@ export class WrappedComponent {
         : this.api.globalWrapped(year);
       req.subscribe({
         next: (w) => {
+          // A single active server: the per-server recap is the global one — show only that.
+          if (scope === 'me' && ((w as UserWrapped).serverCount ?? 2) <= 1) {
+            this.router.navigate(['/wrapped'], { queryParams: { year }, replaceUrl: true });
+            return;
+          }
           if (scope === 'server') this.guild.set(w as GuildWrapped);
           else this.person.set(w as UserWrapped | GlobalWrapped);
           this.loading.set(false);

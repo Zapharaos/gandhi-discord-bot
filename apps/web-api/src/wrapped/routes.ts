@@ -37,7 +37,7 @@ export async function registerWrappedRoutes(app: FastifyInstance): Promise<void>
         const allowed = new Set((await resolveUserGuilds(session)).map((g) => g.id));
         if (!allowed.has(guildId)) return reply.code(403).send({ error: 'forbidden' });
         const year = request.query.year ?? new Date().getUTCFullYear();
-        return getUserWrapped(guildId, session.userId, year);
+        return getUserWrapped(guildId, session.userId, year, allowed);
     });
 
     // The server's yearly recap (private members counted in totals, never named).

@@ -523,6 +523,8 @@ export interface UserWrapped {
   topPercent: number | null;
   persona: WrappedPersona;
   vsPreviousYear: number | null;
+  /** Per-server recap only: servers where the user was active that year (1 => redirect to the global recap). */
+  serverCount?: number;
 }
 
 export interface WrappedMember {

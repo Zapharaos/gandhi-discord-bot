@@ -58,10 +58,35 @@ async function listableUserIds(guildId: string): Promise<Set<string>> {
     );
 }
 
-export function getUserWrapped(guildId: string, userId: string, year: number): Promise<UserWrapped> {
+export type UserWrappedResponse = UserWrapped & {
+    /** Servers (visible to the user) where they were active this year. 1 => same as the global recap. */
+    serverCount: number;
+};
+
+/** Distinct visible servers where the user has connected time in `year`. */
+async function activeServerIds(userId: string, year: number, visible: Set<string>): Promise<string[]> {
+    const { from, to } = periodToRange({ year });
+    const rows = await getDailyStatsRows(userId, undefined, from, to);
+    const ids = new Set<string>();
+    for (const r of rows as unknown as WrappedDayRow[]) {
+        if (r.guild_id && visible.has(r.guild_id) && Number(r.time_connected) > 0) ids.add(r.guild_id);
+    }
+    return [...ids];
+}
+
+export function getUserWrapped(
+    guildId: string,
+    userId: string,
+    year: number,
+    visibleGuildIds: Set<string>,
+): Promise<UserWrappedResponse> {
     return cached(`u:${guildId}:${userId}:${year}`, year, async () => {
-        const [rows, listable] = await Promise.all([loadRows(guildId, year), listableUserIds(guildId)]);
-        return computeUserWrapped(userId, rows, year, listable);
+        const [rows, listable, servers] = await Promise.all([
+            loadRows(guildId, year),
+            listableUserIds(guildId),
+            activeServerIds(userId, year, visibleGuildIds),
+        ]);
+        return { ...computeUserWrapped(userId, rows, year, listable), serverCount: servers.length };
     });
 }
 
@@ -106,6 +131,15 @@ export function getGlobalUserWrapped(
             (r) => !r.guild_id || visible.has(r.guild_id),
         );
         const w = computeGlobalUserWrapped(userId, rows, year);
+        // Single server: the global recap *is* the server recap, so carry its ranking.
+        if (w.servers?.length === 1) {
+            const guildId = w.servers[0].guildId;
+            const [guildRows, listable] = await Promise.all([loadRows(guildId, year), listableUserIds(guildId)]);
+            const local = computeUserWrapped(userId, guildRows, year, listable);
+            w.rank = local.rank;
+            w.memberCount = local.memberCount;
+            w.topPercent = local.topPercent;
+        }
         return {
             ...w,
             servers: (w.servers ?? []).map((s) => ({
