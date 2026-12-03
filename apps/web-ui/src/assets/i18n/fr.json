@@ -957,7 +957,6 @@
     "bannerGlobal": "Voir mon Wrapped",
     "introKickerServer": "L'année du serveur en vocal",
     "topMonthServer": "Le mois le plus actif",
-    "topWeekdayServer": "Le jour préféré du serveur : {{day}}",
-    "asOf": "Données arrêtées au {{date}}, mises à jour en direct jusqu'au 31 décembre."
+    "topWeekdayServer": "Le jour préféré du serveur : {{day}}"
   }
 }

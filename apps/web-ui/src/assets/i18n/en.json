@@ -957,7 +957,6 @@
     "bannerGlobal": "See my Wrapped",
     "introKickerServer": "The server's year in voice",
     "topMonthServer": "The busiest month",
-    "topWeekdayServer": "The server's favourite day: {{day}}",
-    "asOf": "Data up to {{date}}, updated live until December 31."
+    "topWeekdayServer": "The server's favourite day: {{day}}"
   }
 }

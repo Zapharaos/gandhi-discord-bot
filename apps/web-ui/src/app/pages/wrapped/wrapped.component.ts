@@ -124,9 +124,6 @@ const PERSONA_EMOJI: Record<string, string> = {
               @case ('intro') {
                 <p class="text-lg uppercase tracking-widest text-white/70">{{ sk('wrapped.introKicker') | translate }}</p>
                 <h1 class="mt-4 text-5xl font-black sm:text-7xl">{{ 'wrapped.intro.' + scope() | translate: { year: year(), name: subjectName() } }}</h1>
-                @if (asOf(); as d) {
-                  <p class="mt-6 text-sm text-white/70">{{ 'wrapped.asOf' | translate: { date: d } }}</p>
-                }
               }
               @case ('total') {
                 <p class="text-xl text-white/80">{{ (scope() === 'server' ? 'wrapped.totalServer' : 'wrapped.totalMe') | translate }}</p>
@@ -447,13 +444,6 @@ export class WrappedComponent {
       footer,
     };
   });
-
-  /** For the ongoing year: the last day included (today, UTC), shown on the intro. */
-  readonly asOf = computed(() =>
-    this.year() === new Date().getUTCFullYear()
-      ? new Intl.DateTimeFormat(this.lang, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(Date.now())
-      : null,
-  );
 
   /** Server-phrased variant of a key ("…Server") on the server recap. */
   sk(key: string): string {
