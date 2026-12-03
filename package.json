@@ -1,6 +1,6 @@
 {
   "name": "gandhi-monorepo",
-  "version": "2.2.1",
+  "version": "3.1.0",
   "author": "Matthieu FREITAG",
   "license": "MIT",
   "description": "Monorepo for the Gandhi Discord bot and its web service, sharing a common domain core",

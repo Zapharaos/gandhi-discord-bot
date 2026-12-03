@@ -1,6 +1,6 @@
 {
   "name": "@gandhi/core",
-  "version": "2.2.1",
+  "version": "3.1.0",
   "description": "Shared pure domain layer (types, models, helpers) for the Gandhi bot and web service",
   "author": "Matthieu FREITAG",
   "license": "MIT",

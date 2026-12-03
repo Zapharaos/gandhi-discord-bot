@@ -1,6 +1,6 @@
 {
   "name": "gandhi-web-ui",
-  "version": "2.2.1",
+  "version": "3.1.0",
   "description": "Angular front-end for the Gandhi Bot dashboard",
   "scripts": {
     "ng": "ng",
