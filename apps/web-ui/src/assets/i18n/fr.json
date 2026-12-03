@@ -862,8 +862,6 @@
   },
   "wrapped": {
     "introKicker": "Ton année en vocal",
-    "introMe": "Ton Wrapped {{year}}",
-    "introServer": "Le Wrapped {{year}} du serveur",
     "totalMe": "Tu as passé",
     "totalServer": "Ensemble, vous avez passé",
     "hours": "heures en vocal",
@@ -885,8 +883,6 @@
     "topVoices": "Les voix du serveur",
     "activeMembers": "{{n}} membres actifs",
     "champions": "Les champions",
-    "outro": "C'est tout pour {{year}} !",
-    "outroHint": "Partage-le avec /wrapped sur Discord.",
     "replay": "Revoir",
     "close": "Fermer",
     "pause": "Pause",
@@ -934,6 +930,30 @@
         "title": "Le Bavard",
         "blurb": "Là pour les bonnes discussions."
       }
-    }
+    },
+    "intro": {
+      "global": "Ton Wrapped {{year}}",
+      "me": "Ton année {{year}} sur {{name}}",
+      "server": "Le Wrapped {{year}} de {{name}}"
+    },
+    "servers": "Répartis sur {{n}} serveurs",
+    "hoursTogether": "heures ensemble en vocal",
+    "share": "Partager",
+    "download": "Télécharger",
+    "downloaded": "Image téléchargée, partage-la où tu veux !",
+    "shareText": "Mon Gandhi Wrapped {{year}} : {{hours}} heures en vocal 🎧",
+    "goGlobal": "Voir mon Wrapped tous serveurs confondus",
+    "goMeOnServer": "Voir mon Wrapped sur ce serveur",
+    "goServer": "Voir le Wrapped de {{name}}",
+    "goMeOn": "Mon Wrapped sur {{name}}",
+    "kpi": {
+      "members": "Membres actifs",
+      "activeDays": "Jours actifs",
+      "days": "{{n}} jours",
+      "servers": "Serveurs",
+      "favServer": "Serveur préféré",
+      "weekday": "Jour préféré"
+    },
+    "bannerGlobal": "Voir mon Wrapped"
   }
 }

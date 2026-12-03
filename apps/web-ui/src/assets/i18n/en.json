@@ -862,8 +862,6 @@
   },
   "wrapped": {
     "introKicker": "Your year in voice",
-    "introMe": "Your {{year}} Wrapped",
-    "introServer": "The server's {{year}} Wrapped",
     "totalMe": "You spent",
     "totalServer": "Together, you spent",
     "hours": "hours in voice",
@@ -885,8 +883,6 @@
     "topVoices": "Top voices",
     "activeMembers": "{{n}} active members",
     "champions": "Champions",
-    "outro": "That's a wrap on {{year}}!",
-    "outroHint": "Share it with /wrapped on Discord.",
     "replay": "Replay",
     "close": "Close",
     "pause": "Pause",
@@ -934,6 +930,30 @@
         "title": "The Chatterbox",
         "blurb": "Here for the good conversations."
       }
-    }
+    },
+    "intro": {
+      "global": "Your {{year}} Wrapped",
+      "me": "Your {{year}} on {{name}}",
+      "server": "{{name}}'s {{year}} Wrapped"
+    },
+    "servers": "Spread across {{n}} servers",
+    "hoursTogether": "hours together in voice",
+    "share": "Share",
+    "download": "Download",
+    "downloaded": "Image downloaded — post it anywhere!",
+    "shareText": "My Gandhi Wrapped {{year}}: {{hours}} hours in voice 🎧",
+    "goGlobal": "See my Wrapped across all servers",
+    "goMeOnServer": "See my Wrapped on this server",
+    "goServer": "See {{name}}'s Wrapped",
+    "goMeOn": "My Wrapped on {{name}}",
+    "kpi": {
+      "members": "Active members",
+      "activeDays": "Active days",
+      "days": "{{n}} days",
+      "servers": "Servers",
+      "favServer": "Favourite server",
+      "weekday": "Favourite day"
+    },
+    "bannerGlobal": "See my Wrapped"
   }
 }

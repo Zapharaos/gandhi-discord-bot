@@ -10,7 +10,7 @@ import {
 import {InteractionUtils} from "@utils/interaction";
 import {DailyStatsController} from "@controllers/daily-stats";
 import {UserStatsController} from "@controllers/user-stats";
-import {computeGuildWrapped, computeUserWrapped, type WrappedDayRow} from "@gandhi/core/services/wrapped";
+import {computeGlobalUserWrapped, computeGuildWrapped, computeUserWrapped, type WrappedDayRow} from "@gandhi/core/services/wrapped";
 import {periodToRange} from "@gandhi/core/utils/period";
 import {guildWrappedHtml, renderCard, userWrappedHtml} from "@models/wrapped-card";
 import {Logger} from "@services/logger";
@@ -40,7 +40,20 @@ export class WrappedCommand implements Command {
         const dayRows = rows as unknown as WrappedDayRow[];
 
         let html: string;
-        if (scope === 'server') {
+        if (scope === 'global') {
+            const own = (await DailyStatsController.getUserData(intr.user.id)) as unknown as WrappedDayRow[];
+            const w = computeGlobalUserWrapped(intr.user.id, own.filter(r => r.day_timestamp >= from && r.day_timestamp <= to), year);
+            if (w.totalConnected <= 0) {
+                await InteractionUtils.editReply(intr, `You have no voice activity recorded in ${year}.`);
+                return;
+            }
+            html = userWrappedHtml(
+                w,
+                intr.user.displayName,
+                intr.user.displayAvatarURL({extension: 'png', size: 256}),
+                `All servers (${w.servers?.length ?? 0})`,
+            );
+        } else if (scope === 'server') {
             const w = computeGuildWrapped(dayRows, year, listable);
             if (w.totalConnected <= 0) {
                 await InteractionUtils.editReply(intr, `No voice activity recorded on this server in ${year}.`);
@@ -75,7 +88,7 @@ export class WrappedCommand implements Command {
                     new ButtonBuilder()
                         .setStyle(ButtonStyle.Link)
                         .setLabel('See the full Wrapped')
-                        .setURL(`${webUrl.replace(/\/$/, '')}/wrapped/${guildId}${scope === 'server' ? '/server' : ''}?year=${year}`),
+                        .setURL(`${webUrl.replace(/\/$/, '')}/wrapped${scope === 'global' ? '' : `/${guildId}`}${scope === 'server' ? '/server' : ''}?year=${year}`),
                 )]
                 : [];
             await InteractionUtils.editReply(intr, {files: [file], components});

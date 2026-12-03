@@ -80,20 +80,27 @@ interface TabDef {
       }
     </app-page-header>
 
-    @if (guildId(); as gid) {
-      @if (wrappedYear(); as wy) {
-        <!-- Seasonal Wrapped banner (December / January). -->
-        <div class="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-pink-500 to-indigo-500 px-5 py-4 text-white">
-          <i class="pi pi-sparkles text-xl"></i>
-          <span class="flex-1 font-semibold">{{ 'wrapped.banner' | translate: { year: wy } }}</span>
-          <a class="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black" [routerLink]="['/wrapped', gid]" [queryParams]="{ year: wy }">
+    @if (wrappedYear() && !isSession()) {
+      <!-- Seasonal Wrapped banner (December / January). -->
+      <div class="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-pink-500 to-indigo-500 px-5 py-4 text-white">
+        <i class="pi pi-sparkles text-xl"></i>
+        <span class="flex-1 font-semibold">{{ 'wrapped.banner' | translate: { year: wrappedYear() } }}</span>
+        @if (guildId(); as gid) {
+          <a class="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black" [routerLink]="['/wrapped', gid]" [queryParams]="{ year: wrappedYear() }">
             {{ 'wrapped.bannerCta' | translate }}
           </a>
-          <a class="rounded-full border border-white/70 px-4 py-1.5 text-sm font-semibold" [routerLink]="['/wrapped', gid, 'server']" [queryParams]="{ year: wy }">
+          <a class="rounded-full border border-white/70 px-4 py-1.5 text-sm font-semibold" [routerLink]="['/wrapped', gid, 'server']" [queryParams]="{ year: wrappedYear() }">
             {{ 'wrapped.bannerServer' | translate }}
           </a>
-        </div>
-      }
+        } @else {
+          <a class="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black" [routerLink]="['/wrapped']" [queryParams]="{ year: wrappedYear() }">
+            {{ 'wrapped.bannerGlobal' | translate }}
+          </a>
+        }
+      </div>
+    }
+
+    @if (guildId(); as gid) {
       <!-- Server view: tabbed (pill-style). -->
       <nav class="flex gap-1.5 overflow-x-auto overflow-y-hidden pb-1">
         @for (t of serverTabs(); track t.id) {

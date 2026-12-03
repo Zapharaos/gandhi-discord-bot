@@ -12,6 +12,7 @@ import {
   BotAdminOverviewResponse,
   BotAdminTimelineResponse,
   ConfigResponse,
+  GlobalWrapped,
   GuildWrapped,
   UserWrapped,
   GdprDeleteResponse,
@@ -63,6 +64,11 @@ function rangeParams(r?: RangeParams): HttpParams {
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl;
+
+  globalWrapped(year?: number): Observable<GlobalWrapped> {
+    const params = year != null ? new HttpParams().set('year', year) : undefined;
+    return this.http.get<GlobalWrapped>(`${this.base}/api/wrapped/me`, { params });
+  }
 
   userWrapped(guildId: string, year?: number): Observable<UserWrapped> {
     const params = year != null ? new HttpParams().set('year', year) : undefined;

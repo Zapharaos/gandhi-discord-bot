@@ -1,4 +1,5 @@
 import {
+    computeGlobalUserWrapped,
     computeGuildWrapped,
     computeUserWrapped,
     type GuildWrapped,
@@ -7,7 +8,7 @@ import {
 } from '@gandhi/core/services/wrapped';
 import { periodToRange } from '@gandhi/core/utils/period';
 import { getDb } from '../db';
-import { getGuildDailyStatsRows, getUsersByIds } from '../stats/queries';
+import { getDailyStatsRows, getGuildDailyStatsRows, getUsersByIds } from '../stats/queries';
 import { avatarUrl } from '../ranking/service';
 
 export interface NamedMember {
@@ -78,6 +79,40 @@ export function getGuildWrapped(guildId: string, year: number): Promise<GuildWra
             ...w,
             top: w.top.map(named),
             champions: Object.fromEntries(Object.entries(w.champions).map(([k, m]) => [k, named(m!)])),
+        };
+    });
+}
+
+export interface WrappedServer {
+    guildId: string;
+    value: number;
+    name: string | null;
+    icon: string | null;
+}
+
+export type GlobalWrappedResponse = Omit<UserWrapped, 'servers'> & { servers: WrappedServer[] };
+
+/** Cross-server recap of one user. `guilds` names/icons the servers the user can see. */
+export function getGlobalUserWrapped(
+    userId: string,
+    year: number,
+    guilds: { id: string; name: string | null; icon: string | null }[],
+): Promise<GlobalWrappedResponse> {
+    return cached(`gu:${userId}:${year}`, year, async () => {
+        const visible = new Map(guilds.map((g) => [g.id, g]));
+        const from = periodToRange({ year: year - 1 }).from;
+        const to = periodToRange({ year }).to;
+        const rows = ((await getDailyStatsRows(userId, undefined, from, to)) as unknown as WrappedDayRow[]).filter(
+            (r) => !r.guild_id || visible.has(r.guild_id),
+        );
+        const w = computeGlobalUserWrapped(userId, rows, year);
+        return {
+            ...w,
+            servers: (w.servers ?? []).map((s) => ({
+                ...s,
+                name: visible.get(s.guildId)?.name ?? null,
+                icon: visible.get(s.guildId)?.icon ?? null,
+            })),
         };
     });
 }

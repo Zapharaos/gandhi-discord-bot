@@ -329,10 +329,11 @@ export const CommandMetadata: {
             {
                 type: 3,
                 name: 'scope',
-                description: 'Your own recap or the whole server (default: you)',
+                description: 'You on this server, you on all servers, or the whole server (default: you)',
                 required: false,
                 choices: [
                     { name: 'me', value: 'me' },
+                    { name: 'me · all servers', value: 'global' },
                     { name: 'server', value: 'server' },
                 ],
             },

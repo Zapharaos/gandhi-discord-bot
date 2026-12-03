@@ -545,3 +545,17 @@ export interface GuildWrapped {
   champions: Partial<Record<WrappedStat, WrappedMember>>;
   vsPreviousYear: number | null;
 }
+
+export interface WrappedServer {
+  guildId: string;
+  value: number;
+  name: string | null;
+  icon: string | null;
+}
+
+export type GlobalWrapped = Omit<UserWrapped, 'rank' | 'memberCount' | 'topPercent'> & {
+  rank: null;
+  memberCount: number;
+  topPercent: null;
+  servers: WrappedServer[];
+};

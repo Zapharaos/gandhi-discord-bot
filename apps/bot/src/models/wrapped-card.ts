@@ -77,7 +77,8 @@ export function userWrappedHtml(w: UserWrapped, name: string, avatar: string | n
   <div class="card"><div class="l">Favourite day</div><div class="v">${w.topWeekday !== null ? WEEKDAYS[w.topWeekday] : '—'}</div></div>
   <div class="card"><div class="l">Record day</div><div class="v">${w.recordDay ? `${hours(w.recordDay.time)}h · ${dayLabel(w.recordDay.day)}` : '—'}</div></div>
   <div class="card"><div class="l">Longest streak</div><div class="v">${w.longestStreak} days</div></div>
-  <div class="card"><div class="l">Server rank</div><div class="v">${w.rank ? `#${w.rank} / ${w.memberCount}` : '—'}</div></div>
+  ${w.servers ? `<div class="card"><div class="l">Servers</div><div class="v">${w.servers.length}</div></div>`
+    : `<div class="card"><div class="l">Server rank</div><div class="v">${w.rank ? `#${w.rank} / ${w.memberCount}` : '—'}</div></div>`}
   <div class="card"><div class="l">${topState && topState[1] > 0 ? STAT_LABELS[topState[0]] : 'Active days'}</div><div class="v">${topState && topState[1] > 0 ? pct(topState[1]) : w.activeDays}</div></div>
 </div>
 ${bars(w.months)}`);

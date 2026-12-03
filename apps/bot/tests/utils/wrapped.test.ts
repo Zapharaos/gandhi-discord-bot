@@ -1,4 +1,5 @@
 import {
+    computeGlobalUserWrapped,
     computeGuildWrapped,
     computeUserWrapped,
     longestStreak,
@@ -66,5 +67,19 @@ describe('wrapped', () => {
         expect(g.top.map((m) => m.userId)).toEqual(['a']);
         expect(g.champions.time_screen_sharing?.userId).toBe('a');
         expect(g.busiestDay).toEqual({ day: day(2025, 5, 3), time: 13 * H });
+    });
+
+    it('global wrapped sums servers per day', () => {
+        const rows = [
+            { ...row('a', day(2025, 2, 1), 2 * H), guild_id: 'g1' },
+            { ...row('a', day(2025, 2, 1), 3 * H), guild_id: 'g2' },
+            { ...row('a', day(2025, 2, 2), 1 * H), guild_id: 'g2' },
+        ];
+        const w = computeGlobalUserWrapped('a', rows, 2025);
+        expect(w.totalConnected).toBe(6 * H);
+        expect(w.recordDay).toEqual({ day: day(2025, 2, 1), time: 5 * H });
+        expect(w.longestStreak).toBe(2);
+        expect(w.rank).toBeNull();
+        expect(w.servers).toEqual([{ guildId: 'g2', value: 4 * H }, { guildId: 'g1', value: 2 * H }]);
     });
 });

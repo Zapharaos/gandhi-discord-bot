@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { requireAuth } from '../auth/guard';
 import { resolveUserGuilds } from '../me/guilds';
-import { getGuildWrapped, getUserWrapped } from './service';
+import { getGlobalUserWrapped, getGuildWrapped, getUserWrapped } from './service';
 
 const guildIdPattern = '^[0-9]{5,25}$';
 const schema = {
@@ -19,6 +19,17 @@ const schema = {
 type Req = { Params: { guildId: string }; Querystring: { year?: number } };
 
 export async function registerWrappedRoutes(app: FastifyInstance): Promise<void> {
+    // The signed-in user's recap across every server they share with the bot.
+    app.get<{ Querystring: { year?: number } }>(
+        '/api/wrapped/me',
+        { preHandler: requireAuth, schema: { querystring: schema.querystring } },
+        async (request) => {
+            const session = request.authSession!;
+            const year = request.query.year ?? new Date().getUTCFullYear();
+            return getGlobalUserWrapped(session.userId, year, await resolveUserGuilds(session));
+        },
+    );
+
     // The signed-in member's yearly recap on one server.
     app.get<Req>('/api/wrapped/:guildId/me', { preHandler: requireAuth, schema }, async (request, reply) => {
         const session = request.authSession!;

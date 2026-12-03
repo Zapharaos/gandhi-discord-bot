@@ -9,6 +9,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Minimal daily_stats shape needed (ms durations, UTC-midnight day). */
 export interface WrappedDayRow {
     user_id: string;
+    guild_id?: string;
     day_timestamp: number;
     time_connected: number;
     time_muted: number;
@@ -53,6 +54,8 @@ export interface UserWrapped {
     persona: WrappedPersona;
     /** Relative change vs previous year's connected time, null without history. */
     vsPreviousYear: number | null;
+    /** Global wrapped only: connected time per server, biggest first. */
+    servers?: { guildId: string; value: number }[];
 }
 
 export interface GuildWrappedMember {
@@ -253,5 +256,41 @@ export function computeGuildWrapped(
         top: leaderboard('time_connected').slice(0, topN),
         champions,
         vsPreviousYear: change(agg.totalConnected, prevTotal),
+    };
+}
+
+/**
+ * Cross-server recap: the user's rows of every guild summed per day. No ranking
+ * (servers are not comparable); instead lists the time spent on each server.
+ * @param userRows the user's daily rows (any guild) covering `year` and `year - 1`.
+ */
+export function computeGlobalUserWrapped(userId: string, userRows: WrappedDayRow[], year: number): UserWrapped {
+    const mine = userRows.filter((r) => r.user_id === userId);
+    const byDay = new Map<number, WrappedDayRow>();
+    for (const r of mine) {
+        const acc = byDay.get(r.day_timestamp);
+        if (!acc) {
+            byDay.set(r.day_timestamp, { ...r, guild_id: undefined });
+            continue;
+        }
+        acc.time_connected = Number(acc.time_connected) + Number(r.time_connected);
+        for (const s of WRAPPED_STATS) acc[s] = Number(acc[s]) + Number(r[s]);
+    }
+    const w = computeUserWrapped(userId, [...byDay.values()], year);
+
+    const perGuild = new Map<string, number>();
+    for (const r of inYear(mine, year)) {
+        if (!r.guild_id) continue;
+        perGuild.set(r.guild_id, (perGuild.get(r.guild_id) ?? 0) + (Number(r.time_connected) || 0));
+    }
+    return {
+        ...w,
+        rank: null,
+        memberCount: 0,
+        topPercent: null,
+        servers: [...perGuild.entries()]
+            .filter(([, v]) => v > 0)
+            .sort((a, b) => b[1] - a[1])
+            .map(([guildId, value]) => ({ guildId, value })),
     };
 }
