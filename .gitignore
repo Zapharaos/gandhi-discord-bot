@@ -13,3 +13,6 @@ coverage
 *.tsbuildinfo
 .angular
 out-tsc
+
+# Local Claude Code preview config
+.claude/launch.json
