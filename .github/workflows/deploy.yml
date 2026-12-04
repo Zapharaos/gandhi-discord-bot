@@ -1,13 +1,20 @@
 name: Deploy
 
-# On every push to main: test, build ONLY the images whose sources changed,
-# push them to registry.schawnndev.fr, then ask Komodo to redeploy the stack. Komodo pulls the
-# `main` tags; services whose image digest did not change are not recreated,
-# so a web-only change never restarts the bot.
+# Tests, then publishes the images on the registry (secrets REGISTRY_USER and
+# REGISTRY_PASSWORD):
+#   push on main   -> :latest (and :sha-<commit>) for the services whose
+#                     sources changed, then redeploys the Komodo stack
+#   push of a tag  -> :<tag> (e.g. v1.2.0) for all three services, no deploy
+# Komodo pulls the `latest` tags; a service whose image digest did not change
+# is not recreated, so a web-only change never restarts the bot.
+# The redeploy needs the repository secrets KOMODO_WEBHOOK_URL (the stack's
+# deploy webhook) and KOMODO_WEBHOOK_SECRET; without them it is skipped.
+
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
     inputs:
       force_all:
@@ -16,37 +23,36 @@ on:
         default: false
 
 concurrency:
-  group: deploy-main
+  group: deploy-${{ github.ref }}
   cancel-in-progress: false
+
+permissions:
+  contents: read
 
 env:
   REGISTRY: registry.schawnndev.fr
-  IMAGE_PREFIX: registry.schawnndev.fr/gandhi
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run build
-      - run: npm run test
+    uses: ./.github/workflows/node.yml
+    secrets: inherit
 
   changes:
     runs-on: ubuntu-latest
     outputs:
-      bot: ${{ steps.filter.outputs.bot == 'true' || inputs.force_all == true }}
-      web-api: ${{ steps.filter.outputs.web-api == 'true' || inputs.force_all == true }}
-      web-ui: ${{ steps.filter.outputs.web-ui == 'true' || inputs.force_all == true }}
+      bot: ${{ steps.filter.outputs.bot == 'true' || steps.all.outputs.all == 'true' }}
+      web-api: ${{ steps.filter.outputs.web-api == 'true' || steps.all.outputs.all == 'true' }}
+      web-ui: ${{ steps.filter.outputs.web-ui == 'true' || steps.all.outputs.all == 'true' }}
     steps:
       - uses: actions/checkout@v4
+
+      # A version tag or a forced run publishes every image.
+      - id: all
+        run: echo "all=${{ github.ref_type == 'tag' || inputs.force_all == true }}" >> "$GITHUB_OUTPUT"
+
       - uses: dorny/paths-filter@v3
         id: filter
+        if: steps.all.outputs.all != 'true'
         with:
           # Mirrors what each Dockerfile COPYs: a change elsewhere cannot alter the image.
           filters: |
@@ -70,8 +76,6 @@ jobs:
   build:
     needs: [test, changes]
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -100,8 +104,21 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         with:
           registry: ${{ env.REGISTRY }}
-          username: ${{ secrets.REGISTRY_USERNAME }}
+          username: ${{ secrets.REGISTRY_USER }}
           password: ${{ secrets.REGISTRY_PASSWORD }}
+
+      # push on main  -> :latest and :sha-<commit> (for rollback)
+      # push of a tag -> :<tag> (e.g. v1.2.0)
+      - id: meta
+        if: steps.gate.outputs.run == 'true'
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/gandhi-${{ matrix.service }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,format=long,enable=${{ github.ref == 'refs/heads/main' }}
+            type=ref,event=tag
 
       - uses: docker/build-push-action@v6
         if: steps.gate.outputs.run == 'true'
@@ -109,32 +126,36 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           push: true
-          # `main` is what the stack follows; `sha-<commit>` pins a version for rollback.
-          tags: |
-            ${{ env.IMAGE_PREFIX }}-${{ matrix.service }}:main
-            ${{ env.IMAGE_PREFIX }}-${{ matrix.service }}:sha-${{ github.sha }}
+          platforms: linux/amd64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
+  # Only main is deployed, and only when an image was actually rebuilt.
   deploy:
     needs: [changes, build]
     if: >-
-      needs.changes.outputs.bot == 'true' ||
-      needs.changes.outputs.web-api == 'true' ||
-      needs.changes.outputs.web-ui == 'true'
+      github.ref == 'refs/heads/main' && (
+        needs.changes.outputs.bot == 'true' ||
+        needs.changes.outputs.web-api == 'true' ||
+        needs.changes.outputs.web-ui == 'true')
     runs-on: ubuntu-latest
     steps:
-      # Calls the stack's Komodo webhook the way GitHub would: a push payload
-      # for refs/heads/main, signed with the webhook secret (HMAC-SHA256).
-      - name: Trigger Komodo stack deploy
+      - name: Redeploy the Komodo stack
         env:
-          KOMODO_WEBHOOK_URL: ${{ secrets.KOMODO_WEBHOOK_URL }}
-          KOMODO_WEBHOOK_SECRET: ${{ secrets.KOMODO_WEBHOOK_SECRET }}
+          URL: ${{ secrets.KOMODO_WEBHOOK_URL }}
+          SECRET: ${{ secrets.KOMODO_WEBHOOK_SECRET }}
         run: |
-          payload='{"ref":"refs/heads/main"}'
-          sig=$(printf '%s' "$payload" | openssl dgst -sha256 -hmac "$KOMODO_WEBHOOK_SECRET" | sed 's/^.* //')
-          curl --fail-with-body -sS -X POST "$KOMODO_WEBHOOK_URL" \
+          if [ -z "$URL" ] || [ -z "$SECRET" ]; then
+            echo "::notice::KOMODO_WEBHOOK_URL or KOMODO_WEBHOOK_SECRET not set: images published, no redeploy."
+            exit 0
+          fi
+          # Signed like a GitHub push to main, which is what Komodo checks.
+          body='{"ref":"refs/heads/main"}'
+          signature=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$SECRET" | sed 's/^.* //')
+          curl --fail --silent --show-error -X POST "$URL" \
             -H "Content-Type: application/json" \
             -H "X-GitHub-Event: push" \
-            -H "X-Hub-Signature-256: sha256=$sig" \
-            --data "$payload"
+            -H "X-Hub-Signature-256: sha256=$signature" \
+            -d "$body"

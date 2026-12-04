@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - develop
+  # Reused by deploy.yml as its test gate.
+  workflow_call:
 
 jobs:
 
