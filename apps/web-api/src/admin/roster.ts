@@ -1,6 +1,6 @@
 import type { UserStats } from '@gandhi/core/types/db';
 import { getWriteDb } from '../db';
-import { getGuildUserStatsRows, getServerOwnerId, getUsersByIds, upsertUsers } from '../stats/queries';
+import { getGuildPeriodTimeByUser, getGuildUserStatsRows, getServerOwnerId, getUsersByIds, upsertUsers } from '../stats/queries';
 import { fetchUsersByIds } from '../auth/discord';
 import { loadConfig } from '../config';
 
@@ -13,6 +13,8 @@ export interface RosterMember {
     isPrivate: boolean;
     isOwner: boolean;
     localAdmin: boolean;
+    /** Connected time inside the requested period (null when no period). */
+    periodTime: number | null;
 }
 
 export interface GuildRoster {
@@ -33,8 +35,12 @@ function avatarUrl(userId: string, hash: string | null): string | null {
  * /rank command — except the guild owner, who is always shown (and always first).
  * Every non-private tracked member appears, even with no activity.
  */
-export async function getGuildRoster(guildId: string): Promise<GuildRoster> {
-    const [rows, ownerId] = await Promise.all([getGuildUserStatsRows(guildId), getServerOwnerId(guildId)]);
+export async function getGuildRoster(guildId: string, range?: { from: number; to: number }): Promise<GuildRoster> {
+    const [rows, ownerId, periodTime] = await Promise.all([
+        getGuildUserStatsRows(guildId),
+        getServerOwnerId(guildId),
+        range ? getGuildPeriodTimeByUser(guildId, range.from, range.to) : Promise.resolve(null),
+    ]);
 
     const identIds = rows.map((r) => r.user_id ?? '').filter((id): id is string => id.length > 0);
     if (ownerId && !identIds.includes(ownerId)) identIds.push(ownerId);
@@ -69,6 +75,7 @@ export async function getGuildRoster(guildId: string): Promise<GuildRoster> {
             isPrivate: r ? (r.private as unknown as number | null) === 1 : false,
             isOwner: uid === ownerId,
             localAdmin: r ? (r.local_admin as unknown as number | null) === 1 : false,
+            periodTime: periodTime ? (periodTime.get(uid) ?? 0) : null,
         };
     };
 

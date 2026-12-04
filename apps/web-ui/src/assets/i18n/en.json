@@ -285,6 +285,17 @@
       "subtitle": "You're in a voice channel — this session is being tracked."
     }
   },
+  "period": {
+    "all": "All time",
+    "year": "Year",
+    "month": "Month",
+    "wholeYear": "Whole year",
+    "byMonth": "By month",
+    "activeMembers": "Active members",
+    "allTimeNote": "Durations cover the selected period; sessions, records and streaks are all-time.",
+    "periodTime": "Voice time (period)",
+    "activeUsers": "Active users"
+  },
   "heatmap": {
     "none": "No activity",
     "less": "Less",
@@ -378,6 +389,8 @@
     }
   },
   "members": {
+    "vsPrevious": "vs previous period",
+    "privateDetail": "This member is in private mode: no detail is shown.",
     "title": "Members",
     "total": "Total",
     "private": "Private",
@@ -846,5 +859,104 @@
         "desc": "How to export or delete all data Gandhi Bot holds about you."
       }
     }
+  },
+  "wrapped": {
+    "introKicker": "Your year in voice",
+    "totalMe": "You spent",
+    "totalServer": "Together, you spent",
+    "hours": "hours in voice",
+    "equiv": "That's about {{movies}} movies, or {{days}} full days.",
+    "yoyUp": "▲ {{pct}}% vs last year",
+    "yoyDown": "▼ {{pct}}% vs last year",
+    "topMonth": "Your busiest month",
+    "topWeekday": "Your favourite day: {{day}}",
+    "recordDay": "Your record day",
+    "busiestDay": "The busiest day",
+    "streak": "Longest streak",
+    "days": "days in a row",
+    "activeDays": "{{n}} active days this year",
+    "breakdown": "How you showed up",
+    "personaKicker": "Your voice personality",
+    "rankKicker": "Server rank",
+    "rankOf": "out of {{n}} members",
+    "topPercent": "Top {{pct}}% of the server!",
+    "topVoices": "Top voices",
+    "activeMembers": "{{n}} active members",
+    "champions": "Champions",
+    "replay": "Replay",
+    "close": "Close",
+    "pause": "Pause",
+    "error": "Couldn't load the Wrapped.",
+    "empty": "No voice activity recorded in {{year}}.",
+    "banner": "Your {{year}} Wrapped is ready",
+    "bannerCta": "See my Wrapped",
+    "bannerServer": "Server Wrapped",
+    "stat": {
+      "time_camera": "Camera",
+      "time_screen_sharing": "Screen sharing",
+      "time_muted": "Muted",
+      "time_deafened": "Deafened"
+    },
+    "persona": {
+      "star": {
+        "title": "The Star",
+        "blurb": "Camera on, always ready for the close-up."
+      },
+      "streamer": {
+        "title": "The Streamer",
+        "blurb": "If it happened, you shared your screen."
+      },
+      "listener": {
+        "title": "The Silent Listener",
+        "blurb": "Always there, rarely on the mic."
+      },
+      "hermit": {
+        "title": "The Hermit",
+        "blurb": "Present in spirit, deafened in body."
+      },
+      "weekend_warrior": {
+        "title": "The Weekend Warrior",
+        "blurb": "Saturdays and Sundays belong to you."
+      },
+      "night_owl_marathoner": {
+        "title": "The Marathoner",
+        "blurb": "Your record day lasted longer than most nights."
+      },
+      "regular": {
+        "title": "The Regular",
+        "blurb": "Showing up day after day."
+      },
+      "chatterbox": {
+        "title": "The Chatterbox",
+        "blurb": "Here for the good conversations."
+      }
+    },
+    "intro": {
+      "global": "Your {{year}} Wrapped",
+      "me": "Your {{year}} on {{name}}",
+      "server": "{{name}}'s {{year}} Wrapped"
+    },
+    "servers": "Spread across {{n}} servers",
+    "hoursTogether": "hours together in voice",
+    "share": "Share",
+    "download": "Download",
+    "downloaded": "Image downloaded — post it anywhere!",
+    "shareText": "My Gandhi Wrapped {{year}}: {{hours}} hours in voice 🎧",
+    "goGlobal": "See my Wrapped across all servers",
+    "goMeOnServer": "See my Wrapped on this server",
+    "goServer": "See {{name}}'s Wrapped",
+    "goMeOn": "My Wrapped on {{name}}",
+    "kpi": {
+      "members": "Active members",
+      "activeDays": "Active days",
+      "days": "{{n}} days",
+      "servers": "Servers",
+      "favServer": "Favourite server",
+      "weekday": "Favourite day"
+    },
+    "bannerGlobal": "See my Wrapped",
+    "introKickerServer": "The server's year in voice",
+    "topMonthServer": "The busiest month",
+    "topWeekdayServer": "The server's favourite day: {{day}}"
   }
 }

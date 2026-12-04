@@ -1,17 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { catchError, forkJoin, of, switchMap } from 'rxjs';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { ApiService } from '@core/api/api.service';
-import { BotAdminGuildEntry, BotAdminOverview, TimelinePoint } from '@core/api/models';
+import { AggregateMonthlyResponse, BotAdminGuildEntry, BotAdminOverview, TimelinePoint } from '@core/api/models';
+import { ALL_TIME, PeriodPickerComponent, periodRange, StatPeriod } from '@shared/period-picker/period-picker.component';
+import { MonthlyBarsComponent } from '@shared/monthly-bars/monthly-bars.component';
 import { StatCardComponent, StatMetric } from '@shared/stat-card/stat-card.component';
 import { HeatmapComponent } from '@shared/heatmap/heatmap.component';
 import { PageHeaderComponent } from '@shared/page-header/page-header.component';
 import { RevealOnScrollDirective } from '@shared/reveal/reveal-on-scroll.directive';
 import { DurationPipe } from '@shared/pipes/duration.pipe';
 
-type GuildSort = 'members' | 'timeConnected30d' | 'timeConnected' | 'lastActivity';
+type GuildSort = 'members' | 'timeConnectedPeriod' | 'timeConnected30d' | 'timeConnected' | 'lastActivity';
 
 interface GrowthBar {
   month: number;
@@ -51,7 +55,7 @@ interface TimeCard {
 @Component({
   selector: 'app-bot-admin',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, RouterLink, TranslatePipe, StatCardComponent, HeatmapComponent, PageHeaderComponent, RevealOnScrollDirective, DurationPipe],
+  imports: [DatePipe, DecimalPipe, RouterLink, TranslatePipe, StatCardComponent, HeatmapComponent, PageHeaderComponent, RevealOnScrollDirective, DurationPipe, PeriodPickerComponent, MonthlyBarsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header kicker="botAdmin.kicker" titleKey="botAdmin.title" subtitleKey="botAdmin.subtitle" icon="pi-cog" />
@@ -121,10 +125,31 @@ interface TimeCard {
 
         <!-- Global activity heatmap -->
         <section class="mb-6 card p-5">
-          <h2 class="mb-3 flex items-center gap-2 text-sm font-semibold text-surface-0">
-            <i class="pi pi-calendar text-xs text-primary-400"></i>{{ 'botAdmin.timeline.title' | translate }}
-          </h2>
-          <app-heatmap [points]="timeline()" />
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="flex items-center gap-2 text-sm font-semibold text-surface-0">
+              <i class="pi pi-calendar text-xs text-primary-400"></i>{{ 'botAdmin.timeline.title' | translate }}
+            </h2>
+            <app-period-picker [years]="years()" [value]="period()" (valueChange)="period.set($event)" />
+          </div>
+          <app-heatmap [points]="timeline()" [year]="period().year" [month]="period().month" />
+          @if (monthly(); as mo) {
+            <div class="mt-5 grid gap-5 md:grid-cols-2">
+              <div>
+                <div class="mb-2 flex items-center justify-between text-xs text-surface-400">
+                  <span>{{ 'period.byMonth' | translate }} · {{ 'botAdmin.guilds.timeConnected' | translate }}</span>
+                  <span class="tabular-nums text-surface-200">{{ monthlyTotal() | duration }}</span>
+                </div>
+                <app-monthly-bars [values]="monthlyHours()" [selected]="period().month" (monthClick)="period.set({ year: period().year, month: $event })" />
+              </div>
+              <div>
+                <div class="mb-2 flex items-center justify-between text-xs text-surface-400">
+                  <span>{{ 'period.byMonth' | translate }} · {{ 'period.activeUsers' | translate }}</span>
+                  <span class="tabular-nums text-surface-200">{{ periodActiveUsers() | number }}</span>
+                </div>
+                <app-monthly-bars unit="count" [values]="monthlyUsers()" [selected]="period().month" (monthClick)="period.set({ year: period().year, month: $event })" />
+              </div>
+            </div>
+          }
         </section>
 
         <!-- Growth & retention -->
@@ -240,7 +265,7 @@ interface TimeCard {
               <tr class="border-b border-surface-800 bg-surface-800/40 text-left">
                 <th class="px-4 py-2.5 font-medium text-surface-400">{{ 'botAdmin.guilds.server' | translate }}</th>
                 <th class="px-3 py-2.5 text-center font-medium text-surface-400">{{ 'botAdmin.guilds.present' | translate }}</th>
-                @for (col of sortCols; track col.key) {
+                @for (col of visibleSortCols(); track col.key) {
                   <th class="px-3 py-2.5 text-right">
                     <button
                       type="button"
@@ -277,6 +302,11 @@ interface TimeCard {
                     <span class="inline-flex h-2 w-2 rounded-full" [class.bg-green-500]="g.botPresent" [class.bg-surface-600]="!g.botPresent"></span>
                   </td>
                   <td class="px-3 py-2.5 text-right tabular-nums text-surface-300">{{ g.members | number }}</td>
+                  @if (hasPeriod()) {
+                    <td class="px-3 py-2.5 text-right tabular-nums" [class.text-surface-100]="!!g.timeConnectedPeriod" [class.text-surface-600]="!g.timeConnectedPeriod">
+                      {{ g.timeConnectedPeriod ? (g.timeConnectedPeriod | duration) : '—' }}
+                    </td>
+                  }
                   <td class="px-3 py-2.5 text-right tabular-nums" [class.text-surface-300]="g.timeConnected30d > 0" [class.text-surface-600]="g.timeConnected30d === 0">
                     {{ g.timeConnected30d > 0 ? (g.timeConnected30d | duration) : '—' }}
                   </td>
@@ -288,7 +318,7 @@ interface TimeCard {
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="7" class="px-4 py-6 text-center text-surface-500">{{ 'botAdmin.guilds.empty' | translate }}</td>
+                  <td [attr.colspan]="hasPeriod() ? 8 : 7" class="px-4 py-6 text-center text-surface-500">{{ 'botAdmin.guilds.empty' | translate }}</td>
                 </tr>
               }
             </tbody>
@@ -307,9 +337,56 @@ export class BotAdminComponent implements OnInit {
   readonly timeline = signal<TimelinePoint[]>([]);
   readonly error = signal(false);
   readonly sort = signal<GuildSort>('members');
+  readonly period = signal<StatPeriod>(ALL_TIME);
+  readonly hasPeriod = computed(() => this.period().year != null);
+  readonly years = signal<number[]>([]);
+  readonly monthly = signal<AggregateMonthlyResponse | null>(null);
+  readonly visibleSortCols = computed(() =>
+    this.sortCols.filter((c) => c.key !== 'timeConnectedPeriod' || this.hasPeriod()),
+  );
+  readonly monthlyHours = computed(() => (this.monthly()?.months ?? []).map((m) => m.value));
+  readonly monthlyUsers = computed(() => (this.monthly()?.months ?? []).map((m) => m.activeUsers));
+  readonly monthlyTotal = computed(() => {
+    const mo = this.monthly();
+    const month = this.period().month;
+    if (!mo) return 0;
+    return month ? mo.months[month - 1].value : mo.months.reduce((a, m) => a + m.value, 0);
+  });
+  readonly periodActiveUsers = computed(() => {
+    const mo = this.monthly();
+    const month = this.period().month;
+    if (!mo) return 0;
+    return month ? mo.months[month - 1].activeUsers : mo.yearActiveUsers;
+  });
+
+  constructor() {
+    // Period changes drive the heatmap year, the monthly charts and the guild period column.
+    toObservable(this.period)
+      .pipe(
+        switchMap((p) => {
+          const yearRange = p.year != null ? periodRange({ year: p.year, month: null }) : {};
+          const { from, to } = periodRange(p);
+          const guildRange = from !== undefined && to !== undefined ? { from, to } : undefined;
+          return forkJoin({
+            timeline: this.api.botAdminTimeline(undefined, yearRange).pipe(catchError(() => of(null))),
+            guilds: this.api.botAdminGuilds(guildRange).pipe(catchError(() => of(null))),
+            monthly: p.year != null ? this.api.botAdminMonthly(p.year).pipe(catchError(() => of(null))) : of(null),
+          });
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ timeline, guilds, monthly }) => {
+        if (timeline) this.timeline.set(timeline.points);
+        if (guilds) this.guilds.set(guilds.guilds);
+        else this.error.set(true);
+        this.monthly.set(monthly);
+        if (!this.hasPeriod() && this.sort() === 'timeConnectedPeriod') this.sort.set('members');
+      });
+  }
 
   readonly sortCols: { key: GuildSort; labelKey: string }[] = [
     { key: 'members', labelKey: 'botAdmin.guilds.members' },
+    { key: 'timeConnectedPeriod', labelKey: 'period.periodTime' },
     { key: 'timeConnected30d', labelKey: 'botAdmin.guilds.time30d' },
     { key: 'timeConnected', labelKey: 'botAdmin.guilds.timeConnected' },
     { key: 'lastActivity', labelKey: 'botAdmin.guilds.lastActivity' },
@@ -320,14 +397,8 @@ export class BotAdminComponent implements OnInit {
       next: (r) => this.overview.set(r.overview),
       error: () => this.error.set(true),
     });
-    this.api.botAdminGuilds().subscribe({
-      next: (r) => this.guilds.set(r.guilds),
-      error: () => this.error.set(true),
-    });
-    // The heatmap is decorative context — a failure shouldn't blank the page.
-    this.api.botAdminTimeline().subscribe({
-      next: (r) => this.timeline.set(r.points),
-    });
+    this.api.botAdminYears().subscribe({ next: (r) => this.years.set(r.years) });
+    // Guilds, timeline and monthly charts are loaded by the period subscription.
   }
 
   setSort(key: GuildSort): void {
@@ -336,7 +407,7 @@ export class BotAdminComponent implements OnInit {
 
   readonly sortedGuilds = computed(() => {
     const key = this.sort();
-    return [...this.guilds()].sort((a, b) => b[key] - a[key]);
+    return [...this.guilds()].sort((a, b) => (b[key] ?? 0) - (a[key] ?? 0));
   });
 
   private n(value: number): string {

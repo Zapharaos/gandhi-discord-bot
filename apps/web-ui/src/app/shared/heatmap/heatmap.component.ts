@@ -9,6 +9,7 @@ interface Cell {
   ts: number;
   value: number;
   level: 0 | 1 | 2 | 3 | 4;
+  dimmed?: boolean;
 }
 interface MonthLabel {
   x: number;
@@ -64,6 +65,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
             [attr.height]="rectSize"
             rx="2"
             [attr.class]="'cursor-pointer ' + levelClass[cell.level]"
+            [attr.opacity]="cell.dimmed ? 0.25 : null"
             (mouseenter)="onHover(cell, $event)"
             (mouseleave)="hover.set(null)"
           />
@@ -95,6 +97,10 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 })
 export class HeatmapComponent {
   readonly points = input<TimelinePoint[]>([]);
+  /** Calendar year (UTC) to display Jan to Dec. Omit for the rolling last-53-weeks view. */
+  readonly year = input<number | null>(null);
+  /** Month 1-12 to highlight inside the year (other days are dimmed). */
+  readonly month = input<number | null>(null);
 
   private readonly translate = inject(TranslateService);
   private readonly duration = new DurationPipe();
@@ -127,9 +133,22 @@ export class HeatmapComponent {
   ];
 
   readonly hover = signal<Hover | null>(null);
-  readonly vbWidth = computed(() => GUTTER_LEFT + WEEKS * CELL);
+  /** Number of week columns: fixed for the rolling view, fitted to the year otherwise. */
+  private readonly weeks = computed(() => {
+    const y = this.year();
+    if (y == null) return WEEKS;
+    const last = Date.UTC(y, 11, 31);
+    return Math.floor((last - this.gridStart()) / DAY_MS / 7) + 1;
+  });
+  readonly vbWidth = computed(() => GUTTER_LEFT + this.weeks() * CELL);
 
   private readonly gridStart = computed(() => {
+    const y = this.year();
+    if (y != null) {
+      // Year view: start on the Sunday on/before Jan 1st.
+      const jan1 = Date.UTC(y, 0, 1);
+      return jan1 - new Date(jan1).getUTCDay() * DAY_MS;
+    }
     // Anchor the LAST column on the current week so today always appears (in the
     // rightmost column), then walk back WEEKS-1 weeks to the grid's first Sunday.
     const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
@@ -147,13 +166,19 @@ export class HeatmapComponent {
 
     const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
     const gridStart = this.gridStart();
+    const y = this.year();
+    const m = this.month();
+    const yearStart = y != null ? Date.UTC(y, 0, 1) : -Infinity;
+    const yearEnd = y != null ? Date.UTC(y, 11, 31) : Infinity;
 
     const cells: Cell[] = [];
-    for (let i = 0; i < WEEKS * 7; i++) {
+    for (let i = 0; i < this.weeks() * 7; i++) {
       const day = gridStart + i * DAY_MS;
-      if (day > today) break;
+      if (day > today || day > yearEnd) break;
+      if (day < yearStart) continue;
       const value = byDay.get(day) ?? 0;
-      cells.push({ x: Math.floor(i / 7), y: i % 7, ts: day, value, level: this.level(value, max) });
+      const dimmed = m != null && new Date(day).getUTCMonth() + 1 !== m;
+      cells.push({ x: Math.floor(i / 7), y: i % 7, ts: day, value, level: this.level(value, max), dimmed });
     }
     return cells;
   });
@@ -163,8 +188,11 @@ export class HeatmapComponent {
     const labels: MonthLabel[] = [];
     let lastMonth = -1;
     let lastCol = -2;
-    for (let col = 0; col < WEEKS; col++) {
-      const month = new Date(gridStart + col * 7 * DAY_MS).getUTCMonth();
+    const y = this.year();
+    for (let col = 0; col < this.weeks(); col++) {
+      // In year view the first column may start in December of the previous year.
+      const colDay = Math.max(gridStart + col * 7 * DAY_MS, y != null ? Date.UTC(y, 0, 1) : -Infinity);
+      const month = new Date(colDay).getUTCMonth();
       if (month !== lastMonth && col - lastCol >= 2) {
         labels.push({ x: GUTTER_LEFT + col * CELL, text: MONTHS[month] });
         lastMonth = month;

@@ -93,7 +93,7 @@ export async function getGuildActiveMembers(guildId: string): Promise<ActiveMemb
         .sort((a, b) => b.time_connected - a.time_connected);
 }
 
-function avatarUrl(userId: string, hash: string | null): string | null {
+export function avatarUrl(userId: string, hash: string | null): string | null {
     if (!hash) return null;
     return `https://cdn.discordapp.com/avatars/${userId}/${hash}.png`;
 }

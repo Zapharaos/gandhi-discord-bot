@@ -51,7 +51,34 @@ export interface AggregatedStats {
 export interface StatsResponse {
   scope: 'global' | 'guild';
   guildId?: string;
+  /** Period the durations cover (empty = all-time). max/count/streak are always all-time. */
+  period?: { year?: number; month?: number };
   stats: AggregatedStats;
+}
+
+export type PeriodTotals = Record<TimelineStat, number>;
+
+export interface YearsResponse {
+  years: number[];
+}
+
+export interface MonthlyResponse {
+  year: number;
+  guildId: string | null;
+  months: { month: number; totals: PeriodTotals }[];
+}
+
+export interface AggregateMonthlyResponse {
+  year: number;
+  stat: TimelineStat;
+  months: { month: number; value: number; activeUsers: number }[];
+  yearActiveUsers: number;
+}
+
+export interface MemberMonthlyResponse {
+  userId: string;
+  private: boolean;
+  months: { month: number; totals: PeriodTotals }[] | null;
 }
 
 export interface SessionStatsResponse {
@@ -195,6 +222,8 @@ export interface RosterMember {
   isPrivate: boolean;
   isOwner: boolean;
   localAdmin: boolean;
+  /** Connected time over the requested period (null without a period). */
+  periodTime: number | null;
 }
 
 export interface GuildRosterResponse {
@@ -389,6 +418,8 @@ export interface BotAdminGuildEntry {
   timeConnected: number;
   /** Connected time over the last 30 days (ms). */
   timeConnected30d: number;
+  /** Connected time over the requested period (null without a period). */
+  timeConnectedPeriod: number | null;
 }
 
 export interface BotAdminGuildsResponse {
@@ -461,3 +492,72 @@ export interface BotAdminHealthResponse {
 export interface BotAdminHealthHistoryResponse {
   history: BotAdminHealthHistory;
 }
+
+// ── Wrapped (yearly recap) ───────────────────────────────────────────────────
+export type WrappedStat = 'time_muted' | 'time_deafened' | 'time_screen_sharing' | 'time_camera';
+export type WrappedPersona =
+  | 'star'
+  | 'streamer'
+  | 'listener'
+  | 'hermit'
+  | 'weekend_warrior'
+  | 'night_owl_marathoner'
+  | 'regular'
+  | 'chatterbox';
+
+export interface UserWrapped {
+  year: number;
+  userId: string;
+  totalConnected: number;
+  activeDays: number;
+  breakdown: Record<WrappedStat, number>;
+  totals: Record<WrappedStat, number>;
+  months: number[];
+  topMonth: number | null;
+  topWeekday: number | null;
+  weekdays: number[];
+  recordDay: { day: number; time: number } | null;
+  longestStreak: number;
+  rank: number | null;
+  memberCount: number;
+  topPercent: number | null;
+  persona: WrappedPersona;
+  vsPreviousYear: number | null;
+  /** Per-server recap only: servers where the user was active that year (1 => redirect to the global recap). */
+  serverCount?: number;
+}
+
+export interface WrappedMember {
+  userId: string;
+  value: number;
+  name: string | null;
+  avatar: string | null;
+}
+
+export interface GuildWrapped {
+  year: number;
+  totalConnected: number;
+  activeMembers: number;
+  activeDays: number;
+  months: number[];
+  topMonth: number | null;
+  topWeekday: number | null;
+  busiestDay: { day: number; time: number } | null;
+  top: WrappedMember[];
+  champions: Partial<Record<WrappedStat, WrappedMember>>;
+  vsPreviousYear: number | null;
+}
+
+export interface WrappedServer {
+  guildId: string;
+  value: number;
+  name: string | null;
+  icon: string | null;
+}
+
+export type GlobalWrapped = Omit<UserWrapped, 'rank' | 'memberCount' | 'topPercent'> & {
+  rank: null;
+  memberCount: number;
+  topPercent: null;
+  servers: WrappedServer[];
+};

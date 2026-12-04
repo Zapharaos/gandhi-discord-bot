@@ -15,6 +15,7 @@ import { registerStatusRoutes } from './status/routes';
 import { registerSettingsRoutes } from './settings/routes';
 import { registerGdprRoutes } from './gdpr/routes';
 import { registerWsRoutes } from './ws/routes';
+import { registerWrappedRoutes } from './wrapped/routes';
 
 export async function buildApp(): Promise<FastifyInstance> {
     const config = loadConfig();
@@ -90,6 +91,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     await registerStatusRoutes(app);
     await registerSettingsRoutes(app);
     await registerGdprRoutes(app);
+    await registerWrappedRoutes(app);
     await registerWsRoutes(app);
 
     return app;

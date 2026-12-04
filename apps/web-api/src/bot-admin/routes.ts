@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { requireAuth, requireBotAdmin } from '../auth/guard';
-import { TIMELINE_STATS, type TimelineStat } from '../stats/service';
+import { TIMELINE_STATS, buildAggregateMonthly, getAggregateYears, type TimelineStat } from '../stats/service';
 import { getBotAdminGuilds, getBotAdminOverview, getBotAdminTimeline } from './service';
 import { getBotAdminHealth, getBotAdminHealthHistory, HEALTH_RANGES, type HealthRange } from './health-service';
 
@@ -13,9 +13,48 @@ export async function registerBotAdminRoutes(app: FastifyInstance): Promise<void
         overview: await getBotAdminOverview(),
     }));
 
-    app.get('/api/bot-admin/guilds', botAdminGuard, async () => ({
-        guilds: await getBotAdminGuilds(),
-    }));
+    // Optional from/to adds each guild's connected time over that period.
+    app.get<{ Querystring: { from?: number; to?: number } }>(
+        '/api/bot-admin/guilds',
+        {
+            ...botAdminGuard,
+            schema: {
+                querystring: {
+                    type: 'object',
+                    properties: { from: { type: 'integer', minimum: 0 }, to: { type: 'integer', minimum: 0 } },
+                },
+            },
+        },
+        async (request) => {
+            const { from, to } = request.query;
+            const range = from !== undefined && to !== undefined ? { from, to } : undefined;
+            return { guilds: await getBotAdminGuilds(range) };
+        },
+    );
+
+    app.get('/api/bot-admin/years', botAdminGuard, async () => ({ years: await getAggregateYears() }));
+
+    // Whole-bot monthly totals (selected stat) + distinct active users per month.
+    app.get<{ Querystring: { year: number; stat?: TimelineStat } }>(
+        '/api/bot-admin/monthly',
+        {
+            ...botAdminGuard,
+            schema: {
+                querystring: {
+                    type: 'object',
+                    required: ['year'],
+                    properties: {
+                        year: { type: 'integer', minimum: 2000, maximum: 9999 },
+                        stat: { type: 'string', enum: [...TIMELINE_STATS] },
+                    },
+                },
+            },
+        },
+        async (request) => {
+            const stat = request.query.stat ?? 'time_connected';
+            return buildAggregateMonthly(request.query.year, stat, (f, t) => getBotAdminTimeline(stat, f, t));
+        },
+    );
 
     // Detailed bot health: current snapshot, availability, counters, event log.
     app.get('/api/bot-admin/health', botAdminGuard, async () => ({

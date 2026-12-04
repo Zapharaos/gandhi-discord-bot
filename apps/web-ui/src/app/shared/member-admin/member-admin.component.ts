@@ -1,18 +1,30 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
-import { switchMap } from 'rxjs';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, combineLatest, forkJoin, map, of, switchMap } from 'rxjs';
 import { FormsModule } from '@angular/forms';
+import { NgTemplateOutlet } from '@angular/common';
 import { TableModule } from 'primeng/table';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ApiService } from '@core/api/api.service';
 import { AuthService } from '@core/auth/auth.service';
-import { GuildRosterResponse, RosterMember } from '@core/api/models';
+import { AggregateMonthlyResponse, GuildRosterResponse, MemberMonthlyResponse, RosterMember } from '@core/api/models';
+import { DurationPipe } from '@shared/pipes/duration.pipe';
+import { ALL_TIME, PeriodPickerComponent, periodRange, StatPeriod } from '@shared/period-picker/period-picker.component';
+import { MonthlyBarsComponent } from '@shared/monthly-bars/monthly-bars.component';
+
+interface PeriodSummary {
+  total: number;
+  active: number;
+  /** Change vs the previous period, in % (null when the previous one is empty). */
+  totalDelta: number | null;
+  activeDelta: number | null;
+}
 
 @Component({
   selector: 'app-member-admin',
   standalone: true,
-  imports: [FormsModule, TableModule, ToggleSwitchModule, TranslatePipe],
+  imports: [NgTemplateOutlet, FormsModule, TableModule, ToggleSwitchModule, TranslatePipe, DurationPipe, PeriodPickerComponent, MonthlyBarsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="card p-5">
@@ -27,7 +39,30 @@ import { GuildRosterResponse, RosterMember } from '@core/api/models';
             </p>
           }
         </div>
+        <app-period-picker [years]="years()" [value]="period()" (valueChange)="period.set($event)" />
       </div>
+
+      @if (summary(); as sm) {
+        <div class="mb-4 grid grid-cols-2 gap-3">
+          <div class="rounded-xl bg-surface-800/50 p-3">
+            <div class="text-[11px] uppercase text-surface-500">{{ 'period.periodTime' | translate }}</div>
+            <div class="mt-1 text-lg font-semibold text-surface-0">{{ sm.total | duration }}</div>
+            <ng-container [ngTemplateOutlet]="delta" [ngTemplateOutletContext]="{ $implicit: sm.totalDelta }" />
+          </div>
+          <div class="rounded-xl bg-surface-800/50 p-3">
+            <div class="text-[11px] uppercase text-surface-500">{{ 'period.activeMembers' | translate }}</div>
+            <div class="mt-1 text-lg font-semibold text-surface-0">{{ sm.active }}</div>
+            <ng-container [ngTemplateOutlet]="delta" [ngTemplateOutletContext]="{ $implicit: sm.activeDelta }" />
+          </div>
+        </div>
+      }
+      <ng-template #delta let-d>
+        @if (d !== null) {
+          <div class="text-xs" [class.text-emerald-400]="d >= 0" [class.text-rose-400]="d < 0">
+            {{ d >= 0 ? '+' : '' }}{{ d }}% <span class="text-surface-500">{{ 'members.vsPrevious' | translate }}</span>
+          </div>
+        }
+      </ng-template>
 
       @if (roster(); as r) {
         <p-table
@@ -53,6 +88,11 @@ import { GuildRosterResponse, RosterMember } from '@core/api/models';
           <ng-template pTemplate="header">
             <tr>
               <th class="text-left">{{ 'members.member' | translate }}</th>
+              @if (hasPeriod()) {
+                <th pSortableColumn="periodTime" class="text-left">
+                  {{ 'period.periodTime' | translate }} <p-sortIcon field="periodTime" />
+                </th>
+              }
               <th pSortableColumn="lastActivity" class="text-left">
                 {{ 'members.lastActivity' | translate }} <p-sortIcon field="lastActivity" />
               </th>
@@ -63,7 +103,7 @@ import { GuildRosterResponse, RosterMember } from '@core/api/models';
           </ng-template>
 
           <ng-template pTemplate="body" let-m>
-            <tr>
+            <tr class="cursor-pointer hover:bg-surface-800/40" (click)="selectMember(m)">
               <td>
                 <div class="flex items-center gap-2.5 py-1">
                   @if (m.avatar) {
@@ -88,11 +128,14 @@ import { GuildRosterResponse, RosterMember } from '@core/api/models';
                   </div>
                 </div>
               </td>
+              @if (hasPeriod()) {
+                <td class="whitespace-nowrap text-surface-200">{{ m.periodTime ? (m.periodTime | duration) : '—' }}</td>
+              }
               <td class="whitespace-nowrap text-surface-300">
                 {{ lastActivityLabel(m.lastActivity) ?? ('members.never' | translate) }}
               </td>
               @if (isOwner()) {
-                <td class="text-center">
+                <td class="text-center" (click)="$event.stopPropagation()">
                   @if (m.isOwner) {
                     <i class="pi pi-crown text-amber-400" [title]="'members.owner' | translate"></i>
                   } @else {
@@ -107,12 +150,30 @@ import { GuildRosterResponse, RosterMember } from '@core/api/models';
 
           <ng-template pTemplate="emptymessage">
             <tr>
-              <td [attr.colspan]="isOwner() ? 3 : 2" class="py-6 text-center text-surface-500">{{ 'members.empty' | translate }}</td>
+              <td [attr.colspan]="(isOwner() ? 3 : 2) + (hasPeriod() ? 1 : 0)" class="py-6 text-center text-surface-500">{{ 'members.empty' | translate }}</td>
             </tr>
           </ng-template>
         </p-table>
       } @else {
         <p class="text-sm text-surface-400">{{ 'dashboard.loading' | translate }}</p>
+      }
+
+      @if (selected(); as sel) {
+        <div class="mt-4 rounded-xl border border-surface-800 p-4">
+          <div class="mb-3 flex items-center justify-between text-sm">
+            <span class="font-medium text-surface-100">{{ displayName(sel) }} · {{ 'period.byMonth' | translate }} · {{ memberYear() }}</span>
+            <button type="button" class="text-surface-500 hover:text-surface-200" (click)="selected.set(null)"><i class="pi pi-times"></i></button>
+          </div>
+          @if (memberMonthly(); as mm) {
+            @if (mm.private) {
+              <p class="text-sm text-surface-400"><i class="pi pi-eye-slash"></i> {{ 'members.privateDetail' | translate }}</p>
+            } @else {
+              <app-monthly-bars [values]="memberValues()" [selected]="period().month" />
+            }
+          } @else {
+            <p class="text-sm text-surface-400">{{ 'dashboard.loading' | translate }}</p>
+          }
+        </div>
       }
     </section>
   `,
@@ -125,6 +186,45 @@ export class MemberAdminComponent {
 
   readonly roster = signal<GuildRosterResponse | null>(null);
   readonly saving = signal(false);
+  readonly period = signal<StatPeriod>(ALL_TIME);
+  readonly hasPeriod = computed(() => this.period().year != null);
+  readonly selected = signal<RosterMember | null>(null);
+  /** Year shown in the member breakdown: the picked one, else the current year. */
+  readonly memberYear = computed(() => this.period().year ?? new Date().getUTCFullYear());
+
+  private readonly guildId$ = toObservable(this.guildId);
+  private readonly period$ = toObservable(this.period);
+
+  readonly years = toSignal(
+    this.guildId$.pipe(switchMap((gid) => this.api.guildYears(gid).pipe(map((r) => r.years), catchError(() => of<number[]>([]))))),
+    { initialValue: [] as number[] },
+  );
+
+  /** Server totals + active members for the period, with the change vs the previous period. */
+  readonly summary = toSignal(
+    combineLatest([this.guildId$, this.period$]).pipe(
+      switchMap(([gid, p]) => {
+        if (p.year == null) return of(null);
+        const y = p.year;
+        return forkJoin([this.api.guildMonthly(gid, y), this.api.guildMonthly(gid, y - 1)]).pipe(
+          map(([cur, prev]) => summarize(p, cur, prev)),
+          catchError(() => of(null)),
+        );
+      }),
+    ),
+    { initialValue: null },
+  );
+
+  readonly memberMonthly = toSignal(
+    combineLatest([this.guildId$, toObservable(this.selected), toObservable(this.memberYear)]).pipe(
+      switchMap(([gid, m, year]) =>
+        m ? this.api.adminMemberMonthly(gid, m.userId, year).pipe(catchError(() => of(null))) : of<MemberMonthlyResponse | null>(null),
+      ),
+    ),
+    { initialValue: null },
+  );
+
+  readonly memberValues = computed(() => (this.memberMonthly()?.months ?? []).map((x) => x.totals.time_connected));
 
   /** Only the guild owner may grant/revoke the local admin role. */
   readonly isOwner = computed(() => {
@@ -133,14 +233,31 @@ export class MemberAdminComponent {
   });
 
   constructor() {
-    toObservable(this.guildId)
-      .pipe(switchMap((gid) => this.api.guildRoster(gid)))
+    combineLatest([this.guildId$, this.period$])
+      .pipe(
+        switchMap(([gid]) => this.api.guildRoster(gid, this.rosterRange())),
+      )
       .subscribe((r) => this.roster.set(r));
+    this.guildId$.subscribe(() => {
+      this.period.set(ALL_TIME);
+      this.selected.set(null);
+    });
+  }
+
+  private rosterRange(): { from: number; to: number } | undefined {
+    const { from, to } = periodRange(this.period());
+    return from !== undefined && to !== undefined ? { from, to } : undefined;
+  }
+
+  selectMember(m: RosterMember): void {
+    this.selected.set(this.selected()?.userId === m.userId ? null : m);
   }
 
   toggleAdmin(m: RosterMember, value: boolean): void {
     this.saving.set(true);
-    this.api.setMemberAdmin(this.guildId(), m.userId, value).subscribe({
+    this.api
+      .setMemberAdmin(this.guildId(), m.userId, value)
+      .pipe(switchMap(() => this.api.guildRoster(this.guildId(), this.rosterRange()))).subscribe({
       next: (r) => {
         this.roster.set(r);
         this.saving.set(false);
@@ -161,4 +278,31 @@ export class MemberAdminComponent {
     if (!ms || ms <= 0) return null;
     return new Date(ms).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   }
+}
+
+function pctDelta(cur: number, prev: number): number | null {
+  if (prev <= 0) return null;
+  return Math.round(((cur - prev) / prev) * 100);
+}
+
+/** Period totals from monthly aggregates of the period's year and the year before. */
+function summarize(p: StatPeriod, cur: AggregateMonthlyResponse, prev: AggregateMonthlyResponse): PeriodSummary {
+  const sum = (r: AggregateMonthlyResponse): number => r.months.reduce((a, m) => a + m.value, 0);
+  if (p.month == null) {
+    const total = sum(cur);
+    return {
+      total,
+      active: cur.yearActiveUsers,
+      totalDelta: pctDelta(total, sum(prev)),
+      activeDelta: pctDelta(cur.yearActiveUsers, prev.yearActiveUsers),
+    };
+  }
+  const m = cur.months[p.month - 1];
+  const before = p.month === 1 ? prev.months[11] : cur.months[p.month - 2];
+  return {
+    total: m.value,
+    active: m.activeUsers,
+    totalDelta: pctDelta(m.value, before.value),
+    activeDelta: pctDelta(m.activeUsers, before.activeUsers),
+  };
 }

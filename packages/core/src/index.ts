@@ -12,6 +12,7 @@ export * from './types/db';
 export * from './ws/protocol';
 export * from './services/export';
 export * from './services/gdpr';
+export * from './services/wrapped';
 export * from './utils/time';
 export * from './utils/number';
 export * from './utils/database';

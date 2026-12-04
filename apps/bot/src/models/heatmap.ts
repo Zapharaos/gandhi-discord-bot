@@ -17,6 +17,16 @@ export class Heatmap {
     private guildName?: string;
     private guildIcon?: string;
     private isTargetAll: boolean = false;
+    /** Calendar year (UTC) to render Jan->Dec; null renders the rolling last 52 weeks. */
+    private year: number | null = null;
+
+    public getYear(): number | null {
+        return this.year;
+    }
+
+    public setYear(year: number | null): void {
+        this.year = year;
+    }
 
     public getData(): HeatmapData[] {
         return this.data;
@@ -75,12 +85,13 @@ export class Heatmap {
     }
 
     public getFileName(extension: string): string {
-        return `heatmap_${this.stat}_${new Date().toISOString().split('T')[0].replace(/-/g, '')}.${extension}`;
+        const suffix = this.year ?? new Date().toISOString().split('T')[0].replace(/-/g, '');
+        return `heatmap_${this.stat}_${suffix}.${extension}`;
     }
 
     public getHtml(): string {
 
-        const heatmapLegend = this.getLegend();
+        const heatmapLegend = this.getLegend() + (this.year !== null ? ` · ${this.year}` : '');
 
         // Html header icons and names
         const header: HmlHeader = this.buildHeader();
@@ -162,11 +173,19 @@ export class Heatmap {
         
                 // Define the date range for the heatmap (computed in UTC to match the
                 // UTC day bucketing of the stored data).
-                const today = new Date();
-                const calStart = new Date();
-                calStart.setUTCDate(today.getUTCDate() - (51 * 7)); // Go back 51 weeks
-                while (calStart.getUTCDay() !== 0) {  // Ensure it's a Sunday
-                    calStart.setUTCDate(calStart.getUTCDate() - 1);
+                const year = ` + (this.year ?? 'null') + `;
+                let today = new Date();
+                let calStart = new Date();
+                if (year !== null) {
+                    // Calendar year: Jan 1st to Dec 31st (or today for the current year).
+                    calStart = new Date(Date.UTC(year, 0, 1));
+                    const yearEnd = new Date(Date.UTC(year, 11, 31));
+                    if (yearEnd < today) today = yearEnd;
+                } else {
+                    calStart.setUTCDate(today.getUTCDate() - (51 * 7)); // Go back 51 weeks
+                    while (calStart.getUTCDay() !== 0) {  // Ensure it's a Sunday
+                        calStart.setUTCDate(calStart.getUTCDate() - 1);
+                    }
                 }
         
                 function getStartDate(date, dateHelper) {
@@ -335,7 +354,7 @@ export class Heatmap {
                         date: { start: calStart, timezone: "UTC" },
                         theme: "dark",
                         scale: getHeatmapScale("` + this.stat + `", ` + this.isTargetAll + `),
-                        range: 13,
+                        range: year !== null ? 12 : 13,
                         domain: {
                             type: "month",
                             gutter: 4,

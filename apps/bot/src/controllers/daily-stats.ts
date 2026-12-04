@@ -82,6 +82,45 @@ export class DailyStatsController {
         }
     }
 
+    /**
+     * Sums every time_* stat per (guild, user) inside [from, to] (inclusive day
+     * timestamps). Optionally scoped to one guild and/or one user.
+     */
+    static async getPeriodSums(
+        filter: { guildID?: string; userID?: string },
+        from: number,
+        to: number,
+    ): Promise<DailyStats[]> {
+        const db = await getDb();
+        if (!db) {
+            await Logger.error(Logs.error.databaseNotFound);
+            return [];
+        }
+
+        try {
+            let query = db
+                .selectFrom('daily_stats')
+                .select([
+                    'guild_id',
+                    'user_id',
+                    db.fn.sum('time_connected').as('time_connected'),
+                    db.fn.sum('time_muted').as('time_muted'),
+                    db.fn.sum('time_deafened').as('time_deafened'),
+                    db.fn.sum('time_screen_sharing').as('time_screen_sharing'),
+                    db.fn.sum('time_camera').as('time_camera'),
+                ])
+                .where('day_timestamp', '>=', from)
+                .where('day_timestamp', '<=', to)
+                .groupBy(['guild_id', 'user_id']);
+            if (filter.guildID) query = query.where('guild_id', '=', filter.guildID);
+            if (filter.userID) query = query.where('user_id', '=', filter.userID);
+            return (await query.execute()) as unknown as DailyStats[];
+        } catch (err) {
+            await Logger.error(`Error summing daily_stats over a period (guild ${filter.guildID ?? '*'}, user ${filter.userID ?? '*'})`, err);
+            return [];
+        }
+    }
+
     static async updateUserDailyStats(guildID: string, userID: string, stat: string, duration: number, now: number): Promise<void> {
         // Get the database instance
         const db = await getDb();
@@ -165,6 +204,29 @@ export class DailyStatsController {
             return rows as unknown as DailyStats[];
         } catch (err) {
             await Logger.error(`Error exporting daily_stats for user ${userID}${guildID ? ` in guild ${guildID}` : ' (all guilds)'}`, err);
+            return [];
+        }
+    }
+
+    /** Every member's daily rows of a guild within an inclusive [from, to] day range (for /wrapped). */
+    static async getGuildRowsInRange(guildID: string, from: number, to: number): Promise<DailyStats[]> {
+        const db = await getDb();
+        if (!db) {
+            await Logger.error(Logs.error.databaseNotFound);
+            return [];
+        }
+
+        try {
+            const rows = await db
+                .selectFrom('daily_stats')
+                .selectAll()
+                .where('guild_id', '=', guildID)
+                .where('day_timestamp', '>=', from)
+                .where('day_timestamp', '<=', to)
+                .execute();
+            return rows as unknown as DailyStats[];
+        } catch (err) {
+            await Logger.error(`Error reading daily_stats range for guild ${guildID}`, err);
             return [];
         }
     }

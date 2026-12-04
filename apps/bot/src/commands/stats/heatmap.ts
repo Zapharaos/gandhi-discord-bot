@@ -47,6 +47,18 @@ export class HeatmapCommand implements Command {
             }
         }
 
+        // Scope: this server (default) or every server summed — personal only.
+        const global = intr.options.getString('scope') === 'global';
+        if (global && targetAll) {
+            await InteractionUtils.editReply(intr, '❌ `scope: all servers` cannot be combined with `target-all`.');
+            return;
+        }
+        if (global && InteractionUtils.getInteractionUser(intr).id !== intr.user.id) {
+            await InteractionUtils.editReply(intr, '❌ Heatmaps across all servers are only available for yourself.');
+            return;
+        }
+        const year = intr.options.getInteger('year');
+
         // Get the remaining options
         const format: string = intr.options.getString('format') || 'png';
         const stat: string = intr.options.getString('stat') || UserStatsFields.TimeConnected;
@@ -59,6 +71,7 @@ export class HeatmapCommand implements Command {
         heatmap.setIsTargetAll(targetAll);
         heatmap.setGuildName(intr.guild?.name);
         heatmap.setGuildIcon(intr.guild?.iconURL() ?? undefined);
+        heatmap.setYear(year);
 
         // Heatmap data
         let dailyStats: DailyStatsModel[];
@@ -73,6 +86,32 @@ export class HeatmapCommand implements Command {
             // Get the start timestamps for the active users
             const rows = await StartTimestampsController.getUsersInGuildByStat(guildId, startStatKey);
             startTimestamps = rows.map(row => StartTimestampsModel.fromStartTimestamps(row));
+        }
+        else if (global) {
+            const interactionUser = InteractionUtils.getInteractionUser(intr);
+            heatmap.setUserName(`${interactionUser.name} · all servers`);
+            heatmap.setUserAvatar(interactionUser.avatar);
+
+            // Sum the user's daily rows of every server per day
+            const rows = await DailyStatsController.getUserData(interactionUser.id);
+            const perDay: DailyStatsMap = new Map();
+            for (const row of rows) {
+                const model = DailyStatsModel.fromDailyStats(row);
+                const acc = perDay.get(model.day_timestamp);
+                if (!acc) {
+                    perDay.set(model.day_timestamp, model);
+                    continue;
+                }
+                acc.time_connected += model.time_connected;
+                acc.time_muted += model.time_muted;
+                acc.time_deafened += model.time_deafened;
+                acc.time_screen_sharing += model.time_screen_sharing;
+                acc.time_camera += model.time_camera;
+            }
+            dailyStats = [...perDay.values()];
+
+            const startRows = await StartTimestampsController.getUserData(interactionUser.id);
+            startTimestamps = startRows.map(row => StartTimestampsModel.fromStartTimestamps(row));
         }
         else {
             const interactionUser = InteractionUtils.getInteractionUser(intr);
@@ -101,6 +140,13 @@ export class HeatmapCommand implements Command {
         // Convert the daily stats into a map for easier access
         let dailyStatsMap: DailyStatsMap = new Map(dailyStats.map(item => [item.day_timestamp, item]));
         dailyStatsMap = DailyStatsModel.mergeDailyStatsMaps(dailyStatsMap, dailyStatsLive);
+
+        // Keep only the requested year (the max scale must not use other years)
+        if (year !== null) {
+            const from = Date.UTC(year, 0, 1);
+            const to = Date.UTC(year, 11, 31);
+            dailyStatsMap = new Map([...dailyStatsMap].filter(([day]) => day >= from && day <= to));
+        }
 
         // Calculate the max time connected for the guild heatmap
         let max_time_connected = -1;

@@ -8,6 +8,38 @@ import {UserStatsFields} from "@gandhi/core/models/database/user_stats";
 
 // Type : https://discord-api-types.dev/api/discord-api-types-v10/enum/ApplicationCommandOptionType
 
+// Optional calendar-period options (UTC), shared by the stats commands.
+const YEAR_OPTION = {
+    type: 4,
+    name: 'year',
+    description: 'Restrict durations to a year, e.g. 2025 (default: all time)',
+    required: false,
+    min_value: 2000,
+    max_value: 9999,
+};
+
+const MONTH_OPTION = {
+    type: 4,
+    name: 'month',
+    description: 'Restrict durations to a month of the chosen year (requires year)',
+    required: false,
+    choices: [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December',
+    ].map((name, i) => ({ name, value: i + 1 })),
+};
+
+const STATS_SCOPE_OPTION = {
+    type: 3,
+    name: 'scope',
+    description: 'This server only, or summed across every server (default: this server)',
+    required: false,
+    choices: [
+        { name: 'this server', value: 'server' },
+        { name: 'all servers', value: 'global' },
+    ],
+};
+
 export const CommandMetadata: {
     [command: string]: RESTPostAPIChatInputApplicationCommandsJSONBody;
 } = {
@@ -229,6 +261,8 @@ export const CommandMetadata: {
                     { name: 'Count Camera', value: UserStatsFields.CountCamera },
                 ],
             },
+            { ...YEAR_OPTION, description: 'Rank durations over a year, e.g. 2025 (time stats only)' },
+            { ...MONTH_OPTION, description: 'Rank durations over a month of the chosen year (time stats only)' },
         ],
     },
     STATS: {
@@ -243,6 +277,9 @@ export const CommandMetadata: {
                 description: 'The user to get stats for (default: yourself)',
                 required: false,
             },
+            STATS_SCOPE_OPTION,
+            YEAR_OPTION,
+            MONTH_OPTION,
         ],
     },
     HEATMAP: {
@@ -278,7 +315,36 @@ export const CommandMetadata: {
                     { name: 'PNG', value: 'png' },
                     { name: 'HTML', value: 'html' },
                 ],
-            }
+            },
+            STATS_SCOPE_OPTION,
+            YEAR_OPTION,
+        ],
+    },
+    WRAPPED: {
+        type: ApplicationCommandType.ChatInput,
+        name: 'wrapped',
+        description: 'Your yearly voice recap (or the server one)',
+        dm_permission: false,
+        options: [
+            {
+                type: 3,
+                name: 'scope',
+                description: 'You on this server, you on all servers, or the whole server (default: you)',
+                required: false,
+                choices: [
+                    { name: 'me', value: 'me' },
+                    { name: 'me · all servers', value: 'global' },
+                    { name: 'server', value: 'server' },
+                ],
+            },
+            {
+                type: 4,
+                name: 'year',
+                description: 'The year to recap (default: current year)',
+                required: false,
+                min_value: 2000,
+                max_value: 9999,
+            },
         ],
     },
     LIST_INACTIVES: {

@@ -439,6 +439,31 @@ export class UserStatsController {
         }
     }
 
+    /** Members of a guild that may be named publicly (stats opted in, not private). */
+    static async getListableUserIds(guildID: string): Promise<Set<string>> {
+        const db = await getDb();
+        if (!db) {
+            await Logger.error(Logs.error.databaseNotFound);
+            return new Set();
+        }
+
+        try {
+            const rows = await db
+                .selectFrom('user_stats')
+                .select(['user_id', 'private', 'stats'])
+                .where('guild_id', '=', guildID)
+                .execute();
+            return new Set(
+                rows
+                    .filter(r => (r.private as unknown as number | null) !== 1 && (r.stats as unknown as number | null) !== 0)
+                    .map(r => r.user_id as string),
+            );
+        } catch (err) {
+            await Logger.error(`Error reading listable users for guild ${guildID}`, err);
+            return new Set();
+        }
+    }
+
     static async isUserPrivate(guildID: string, userID: string): Promise<boolean> {
         // Get the database instance
         const db = await getDb();

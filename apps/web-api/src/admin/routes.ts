@@ -4,7 +4,8 @@ import { TIMELINE_STATS, type TimelineStat } from '../stats/service';
 import { getGuildMembers, getGuildOverview, getGuildTimeline, getMemberLookup } from './service';
 import { getServerSettings, updateServerSettings } from './settings';
 import { getGuildRoster, setLocalAdmin } from './roster';
-import { getServerOwnerId } from '../stats/queries';
+import { getServerOwnerId, getUserStatsRows, isUserPrivate } from '../stats/queries';
+import { getMonthlyBreakdown } from '../stats/service';
 
 const guildIdPattern = '^[0-9]{5,25}$';
 const paramsSchema = {
@@ -60,13 +61,54 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
         },
     );
 
+    // One member's monthly breakdown for a year (private members: nothing itemised).
+    app.get<{ Params: { guildId: string; userId: string }; Querystring: { year: number } }>(
+        '/api/admin/guild/:guildId/member/:userId/monthly',
+        {
+            ...adminGuard,
+            schema: {
+                params: {
+                    type: 'object',
+                    required: ['guildId', 'userId'],
+                    properties: {
+                        guildId: { type: 'string', pattern: guildIdPattern },
+                        userId: { type: 'string', pattern: guildIdPattern },
+                    },
+                },
+                querystring: {
+                    type: 'object',
+                    required: ['year'],
+                    properties: { year: { type: 'integer', minimum: 2000, maximum: 9999 } },
+                },
+            },
+        },
+        async (request, reply) => {
+            const { guildId, userId } = request.params;
+            if ((await getUserStatsRows(userId, guildId)).length === 0) return reply.code(404).send({ error: 'not_found' });
+            if (await isUserPrivate(userId, guildId)) return { userId, private: true, months: null };
+            return { userId, private: false, months: await getMonthlyBreakdown(userId, request.query.year, guildId) };
+        },
+    );
+
     // Full member roster (identity, last activity, private/owner/local-admin flags).
-    app.get<{ Params: { guildId: string } }>(
+    // Optional from/to adds each member's connected time over that period.
+    app.get<{ Params: { guildId: string }; Querystring: { from?: number; to?: number } }>(
         '/api/admin/guild/:guildId/roster',
-        { ...adminGuard, schema: { params: paramsSchema } },
+        {
+            ...adminGuard,
+            schema: {
+                params: paramsSchema,
+                querystring: {
+                    type: 'object',
+                    properties: { from: { type: 'integer', minimum: 0 }, to: { type: 'integer', minimum: 0 } },
+                },
+            },
+        },
         async (request) => {
             const { guildId } = request.params;
-            return { guildId, ...(await getGuildRoster(guildId)) };
+            const { from, to } = request.query;
+            const range = from !== undefined && to !== undefined ? { from, to } : undefined;
+            return { guildId, ...(await getGuildRoster(guildId, range)) };
         },
     );
 

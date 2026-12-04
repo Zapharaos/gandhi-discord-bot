@@ -285,6 +285,17 @@
       "subtitle": "Tu es dans un salon vocal — cette session est suivie."
     }
   },
+  "period": {
+    "all": "Depuis le début",
+    "year": "Année",
+    "month": "Mois",
+    "wholeYear": "Toute l'année",
+    "byMonth": "Par mois",
+    "activeMembers": "Membres actifs",
+    "allTimeNote": "Les durées couvrent la période choisie ; sessions, records et séries restent tous temps confondus.",
+    "periodTime": "Temps vocal (période)",
+    "activeUsers": "Utilisateurs actifs"
+  },
   "heatmap": {
     "none": "Aucune activité",
     "less": "Moins",
@@ -378,6 +389,8 @@
     }
   },
   "members": {
+    "vsPrevious": "vs période précédente",
+    "privateDetail": "Ce membre est en mode privé : aucun détail n'est affiché.",
     "title": "Membres",
     "total": "Total",
     "private": "Privés",
@@ -846,5 +859,104 @@
         "desc": "Comment exporter ou supprimer toutes les données que Gandhi Bot détient sur vous."
       }
     }
+  },
+  "wrapped": {
+    "introKicker": "Ton année en vocal",
+    "totalMe": "Tu as passé",
+    "totalServer": "Ensemble, vous avez passé",
+    "hours": "heures en vocal",
+    "equiv": "Soit environ {{movies}} films, ou {{days}} jours entiers.",
+    "yoyUp": "▲ {{pct}} % par rapport à l'an dernier",
+    "yoyDown": "▼ {{pct}} % par rapport à l'an dernier",
+    "topMonth": "Ton mois le plus actif",
+    "topWeekday": "Ton jour préféré : {{day}}",
+    "recordDay": "Ton jour record",
+    "busiestDay": "Le jour le plus chargé",
+    "streak": "Plus longue série",
+    "days": "jours d'affilée",
+    "activeDays": "{{n}} jours actifs cette année",
+    "breakdown": "Ta façon d'être là",
+    "personaKicker": "Ta personnalité vocale",
+    "rankKicker": "Classement du serveur",
+    "rankOf": "sur {{n}} membres",
+    "topPercent": "Top {{pct}} % du serveur !",
+    "topVoices": "Les voix du serveur",
+    "activeMembers": "{{n}} membres actifs",
+    "champions": "Les champions",
+    "replay": "Revoir",
+    "close": "Fermer",
+    "pause": "Pause",
+    "error": "Impossible de charger le Wrapped.",
+    "empty": "Aucune activité vocale enregistrée en {{year}}.",
+    "banner": "Ton Wrapped {{year}} est prêt",
+    "bannerCta": "Voir mon Wrapped",
+    "bannerServer": "Wrapped du serveur",
+    "stat": {
+      "time_camera": "Caméra",
+      "time_screen_sharing": "Partage d'écran",
+      "time_muted": "Micro coupé",
+      "time_deafened": "Sourdine"
+    },
+    "persona": {
+      "star": {
+        "title": "La Star",
+        "blurb": "Caméra allumée, toujours prête pour le gros plan."
+      },
+      "streamer": {
+        "title": "Le Streamer",
+        "blurb": "S'il s'est passé quelque chose, tu l'as partagé à l'écran."
+      },
+      "listener": {
+        "title": "L'Écouteur silencieux",
+        "blurb": "Toujours là, rarement au micro."
+      },
+      "hermit": {
+        "title": "L'Ermite",
+        "blurb": "Présent en esprit, en sourdine en vrai."
+      },
+      "weekend_warrior": {
+        "title": "Le Guerrier du week-end",
+        "blurb": "Les samedis et dimanches t'appartiennent."
+      },
+      "night_owl_marathoner": {
+        "title": "Le Marathonien",
+        "blurb": "Ton jour record a duré plus longtemps que la plupart des nuits."
+      },
+      "regular": {
+        "title": "L'Habitué",
+        "blurb": "Présent jour après jour."
+      },
+      "chatterbox": {
+        "title": "Le Bavard",
+        "blurb": "Là pour les bonnes discussions."
+      }
+    },
+    "intro": {
+      "global": "Ton Wrapped {{year}}",
+      "me": "Ton année {{year}} sur {{name}}",
+      "server": "Le Wrapped {{year}} de {{name}}"
+    },
+    "servers": "Répartis sur {{n}} serveurs",
+    "hoursTogether": "heures ensemble en vocal",
+    "share": "Partager",
+    "download": "Télécharger",
+    "downloaded": "Image téléchargée, partage-la où tu veux !",
+    "shareText": "Mon Gandhi Wrapped {{year}} : {{hours}} heures en vocal 🎧",
+    "goGlobal": "Voir mon Wrapped tous serveurs confondus",
+    "goMeOnServer": "Voir mon Wrapped sur ce serveur",
+    "goServer": "Voir le Wrapped de {{name}}",
+    "goMeOn": "Mon Wrapped sur {{name}}",
+    "kpi": {
+      "members": "Membres actifs",
+      "activeDays": "Jours actifs",
+      "days": "{{n}} jours",
+      "servers": "Serveurs",
+      "favServer": "Serveur préféré",
+      "weekday": "Jour préféré"
+    },
+    "bannerGlobal": "Voir mon Wrapped",
+    "introKickerServer": "L'année du serveur en vocal",
+    "topMonthServer": "Le mois le plus actif",
+    "topWeekdayServer": "Le jour préféré du serveur : {{day}}"
   }
 }
