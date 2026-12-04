@@ -540,7 +540,10 @@ export class WrappedComponent {
   }
 
   async share(): Promise<void> {
-    const text = this.translate.instant('wrapped.shareText', { year: this.year(), hours: this.recap().heroValue }) as string;
+    const caption = this.translate.instant('wrapped.shareText', { year: this.year(), hours: this.recap().heroValue }) as string;
+    // The link unfurls into the Wrapped preview card (og-wrapped.png) and lets
+    // whoever receives it open their own recap.
+    const text = `${caption}\n${environment.siteUrl || location.origin}/wrapped`;
     const result = await shareRecapCard(this.recap(), this.fileName(), text);
     this.shareMsg.set(result === 'downloaded' ? 'wrapped.downloaded' : null);
   }
